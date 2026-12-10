@@ -355,6 +355,7 @@ typedef struct vka_img {
     // tf_in = its range is in the GPU-written set; tf_gpu = the GPU-write epoch of its newest GPU write; tf_up = the epoch counter at its last upload;
     // tf_key = the rule took it in place of a profile key set in the profile (DM_VK_TEX_FOLLOW=2): mode 0 tracks it through that key (vka_tf_wb_tracked)
     uint8_t tf, tf_in, tf_key; uint64_t tf_gpu, tf_up;
+    uint32_t wgen;           // PEANUTS: DM_VK_FB_SNAP: GPU writes counted (vka_tex.c img_written_core, except a pass's marking of its attachments; vka_draw.c vka_rp_end counts the pass's own)
     uint8_t pool_fit;        // its memory requirements fit its storage in the pool (vka_tex_alias_stats): type, size and alignment
     // pool: the texture's pool at the image's creation, pgen its Initialize serial then (hle_nvn.c nvn_pool_live; 0: none or not live); pfin: nvn_pool_fin at the last check;
     // pdead: that pool was finalized since (vka_tex.c img_pool_dead): its storage is not read again
@@ -532,6 +533,9 @@ uint32_t vka_tex_fb_loop_take(void);   // PEANUTS: the attachment aspects (VkIma
 void vka_tex_feedback(vka_img *const *ims, const uint32_t *levels, int n);   // the open pass's attachments and their levels (n 0: none), for vka_tex_id_view
 int vka_tex_id_in_pass(int id);   // texture ID id's image is an attachment of the open pass (1 = colour, 2 = depth / stencil, 0 = neither)
 int vka_tex_id_in_pass_rec(int id, uint8_t dim);
+vka_img *vka_tex_id_img_rec(int id, uint8_t dim);   // PEANUTS: DM_VK_FB_SNAP: texture ID id's image, NULL when it has none yet (recording thread)
+void vka_tex_feedback_snap(vka_img *const *snaps, int n);   // PEANUTS: DM_VK_FB_SNAP: after vka_tex_feedback, the snapshot of each attachment its sampled views read (NULL: none)
+uint64_t vka_tex_fb_snap_views(void);   // PEANUTS: DM_VK_FB_SNAP: sampled views made of a snapshot so far
 int vka_tex_id_target(int id);                      // the NVN target texture ID id stands for (its view's), -1 = not registered
 int vka_tex_id_buffer(int id, uint64_t *addr, uint32_t *elems, int *format);   // a buffer texture: its storage's guest address, elements and NVN format; 0 = not one
 int vka_tex_id_is_buffer(int id);                   // texture ID id was registered as a buffer texture (no lock)
@@ -591,6 +595,7 @@ typedef struct vka_shader {
     vkid_tab idecl;                     // PEANUTS: its set 0 shader images that declare a format (vka_imgdecl.h): viewed in that format (vka_draw.c)
     uint8_t idecl_views;                // its idecl formats are also the views of those images (DM_VK_IMG_DECL); without, idecl only tells img_retype what each access is
     uint8_t rs_fetch;                   // PEANUTS: it reads the support buffer's render_scale[1 + i] (a fetch by pixel or a size query of a 2D texture: vka_resscale.h vkrs_spv_scan), read only while DM_RES_SCALE is on
+    uint8_t fb_samp;                    // PEANUTS: DM_VK_FB_SNAP: a draw of it sampled a colour attachment of its own pass (vka_draw.c fb_draw_images looks only at such shaders' textures)
 } vka_shader;
 // An instanced variant's key (vka_draw.c's instanced runs): its base shader's key XOR this. It is no key of the shader library, and the variant depends on the uniform
 // binding it was made for, which a pipeline key does not record: the prewarm list records the base key and the binding instead (pwrec.inst)
