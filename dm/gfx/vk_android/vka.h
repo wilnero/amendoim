@@ -355,8 +355,6 @@ typedef struct vka_img {
     // tf_in = its range is in the GPU-written set; tf_gpu = the GPU-write epoch of its newest GPU write; tf_up = the epoch counter at its last upload;
     // tf_key = the rule took it in place of a profile key set in the profile (DM_VK_TEX_FOLLOW=2): mode 0 tracks it through that key (vka_tf_wb_tracked)
     uint8_t tf, tf_in, tf_key; uint64_t tf_gpu, tf_up;
-    uint32_t swbar;          // PEANUTS: DM_VK_FB_SNAP_STALE=1: 1 + the game barrier count when draws reading its snapshot last drew into it without counting in wgen (0: none since its last copy)
-    uint32_t wgen;           // PEANUTS: DM_VK_FB_SNAP: GPU writes counted (vka_tex.c img_written_core, except a pass's marking of its attachments; vka_draw.c vka_rp_end counts the pass's own)
     uint8_t pool_fit;        // its memory requirements fit its storage in the pool (vka_tex_alias_stats): type, size and alignment
     // pool: the texture's pool at the image's creation, pgen its Initialize serial then (hle_nvn.c nvn_pool_live; 0: none or not live); pfin: nvn_pool_fin at the last check;
     // pdead: that pool was finalized since (vka_tex.c img_pool_dead): its storage is not read again
@@ -382,10 +380,12 @@ typedef struct vka_img {
     // through (1 linear, 2 sRGB); rb_holds: how many of its holds are a readback's (they read no field of it unlocked: img_storage_upgrade does not count them)
     uint64_t rb_gen, rb_fence, rb_pgen, rb_pfence, rb_frame; uint8_t rb_rt, rb_redrawn, rb_pok, rb_srgb; uint16_t rb_holds;
     uint32_t smap_n;   // PEANUTS: its entries in the serial map (vka_smap.h vksm_del_im), under g_tmu
+    uint32_t wgen;           // PEANUTS: DM_VK_FB_SNAP: GPU writes counted (vka_tex.c img_written_core, except a pass's marking of its attachments; vka_draw.c vka_rp_end counts the pass's own)
+    uint32_t swbar;          // PEANUTS: DM_VK_FB_SNAP_STALE=1: 1 + the game barrier count when draws reading its snapshot last drew into it without counting in wgen (0: none since its last copy)
 } vka_img;
 // The image family and texel buffer switches (DM_VK_IMG_FAMILY, DM_VK_TBUF_STATIC) leave these as they were: the sizes and the offset below are
 // the ones before them on 64-bit Android (arm64-v8a). A change of either struct for another reason updates the numbers
-_Static_assert(sizeof(void *) != 8 || (sizeof(vka_imem) == 40 && sizeof(vka_img) == 792 && __builtin_offsetof(vka_img, gl_ahb) == 268), "vka_imem / vka_img layout");
+_Static_assert(sizeof(void *) != 8 || (sizeof(vka_imem) == 40 && sizeof(vka_img) == 800 && __builtin_offsetof(vka_img, gl_ahb) == 268), "vka_imem / vka_img layout");   // PEANUTS: 800 with wgen and swbar (DM_VK_FB_SNAP), 792 without
 // PEANUTS begin: resolution scale (DM_RES_SCALE, restart only): vka_resscale.h the arithmetic, vka_resscale.inc (in vka_tex.c) the images and what the rest is for
 #include "vka_resscale.h"
 #include "vka_imgdecl.h"   // PEANUTS: the formats its shader images declare (vka_shader.c, vka_draw.c)
