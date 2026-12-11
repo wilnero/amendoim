@@ -355,6 +355,7 @@ typedef struct vka_img {
     // tf_in = its range is in the GPU-written set; tf_gpu = the GPU-write epoch of its newest GPU write; tf_up = the epoch counter at its last upload;
     // tf_key = the rule took it in place of a profile key set in the profile (DM_VK_TEX_FOLLOW=2): mode 0 tracks it through that key (vka_tf_wb_tracked)
     uint8_t tf, tf_in, tf_key; uint64_t tf_gpu, tf_up;
+    uint32_t swbar;          // PEANUTS: DM_VK_FB_SNAP_STALE=1: 1 + the game barrier count when draws reading its snapshot last drew into it without counting in wgen (0: none since its last copy)
     uint32_t wgen;           // PEANUTS: DM_VK_FB_SNAP: GPU writes counted (vka_tex.c img_written_core, except a pass's marking of its attachments; vka_draw.c vka_rp_end counts the pass's own)
     uint8_t pool_fit;        // its memory requirements fit its storage in the pool (vka_tex_alias_stats): type, size and alignment
     // pool: the texture's pool at the image's creation, pgen its Initialize serial then (hle_nvn.c nvn_pool_live; 0: none or not live); pfin: nvn_pool_fin at the last check;

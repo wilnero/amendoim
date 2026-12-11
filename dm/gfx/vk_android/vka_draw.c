@@ -11,6 +11,7 @@
 #include "vka_ub_defer.h"     // PEANUTS: coalesced inline uniform buffer updates
 static void fbl_pass_begin(void);   // PEANUTS: feedback loops (below, beside DY)
 static int fb_snap_ok(const vka_img *im); static vka_img *fb_snap_take(vka_img *im, int *copy); static void fb_snap_copy(vka_img *im, vka_img *s);   // PEANUTS: DM_VK_FB_SNAP (below, beside fb_snap_hazard)
+static int fb_snap_covers(const vka_img *im);   // PEANUTS: DM_VK_FB_SNAP_STALE (below)
 #include "vka_skipwarn.h"
 #include "vka_gmem.h"
 #include "../nvn/nvn_mtl.h"
@@ -240,6 +241,7 @@ static struct {
     int rsc; float rsf;                                  // PEANUTS: its targets are scaled images (DM_RES_SCALE, vka_rp_rs), and the factor (1.0 when not): viewports and scissors are scaled by it
     vka_img *snap[8];                                    // PEANUTS: DM_VK_FB_SNAP: the snapshot each colour attachment's sampled views read in this pass (fb_snap_take; NULL: none)
     vka_img *caim[8]; uint64_t cwk[8]; uint8_t cwmix[8]; // PEANUTS: DM_VK_FB_SNAP: each colour attachment's image, the fragment shader that drew into it in this pass (0: none), and whether another did too
+    uint8_t cwns[8];                                     // PEANUTS: DM_VK_FB_SNAP_STALE: a draw that does not sample the attachment drew into it in this pass
 } R;
 // Inline uniform updates (OP_UPDATE_UB) that came with a render pass open (DM_VK_UB_DEFER, default 1): Vulkan forbids vkCmdCopyBuffer inside a rendering pass, and ending the
 // pass for each update split Splatoon Raiders' 6400x6400 ink-map occlusion-query pass 150-1,550 times a frame (7 inline updates per query). While R.on is open, the updates are
@@ -456,6 +458,8 @@ static uint64_t g_bar_in, g_bar_kept, g_bar_late;
 static uint64_t g_fbsplit;   // PEANUTS: passes ended for DM_VK_FB_SNAP (fb_snap_hazard)
 // PEANUTS begin: DM_VK_FB_SNAP (fb_snap_take): the images the draw being recorded samples that a snapshot can stand for, found before its pass begins
 static vka_img *g_dsimg[24]; static int g_dsn; static uint64_t g_fbsnap, g_fbsnap_reuse;
+static vka_img *g_fbdimg[24]; static int g_fbdn; static uint64_t g_fbstale, g_fbstale_bar;
+static uint32_t g_bargen;   // PEANUTS: DM_VK_FB_SNAP_STALE=1: the game barriers so far (vka_rp_game_barrier), inside a pass or not   // PEANUTS: DM_VK_FB_SNAP_STALE: what the draw being recorded samples (kept past rp_begin), and what the switch saved
 // PEANUTS end
 int vka_rp_on(void) { return R.on; }
 void vka_rp_end(void) {
@@ -483,7 +487,9 @@ void vka_rp_end(void) {
     // PEANUTS end
     ub_flush();          // inline uniform updates deferred during the pass: copied into placed guest RAM
     vka_tf_flush(g_cb);  // PEANUTS: what the pass's draws captured by transform feedback: copied into the game's buffers (vka_tf.c)
-    for (int c = 0; c < 8; c++) if (R.caim[c] && (R.cwk[c] || R.bc_full)) __atomic_add_fetch(&R.caim[c]->wgen, 1, __ATOMIC_RELAXED);   // PEANUTS: DM_VK_FB_SNAP: what the pass wrote
+    { int stale = VKA_ENV("DM_VK_FB_SNAP_STALE", 0);   // PEANUTS: DM_VK_FB_SNAP: what the pass wrote (DM_VK_FB_SNAP_STALE: not what only draws reading its snapshot drew)
+      for (int c = 0; c < 8; c++) if (R.caim[c] && (R.bc_full || R.cwns[c] || (R.cwk[c] && !stale))) __atomic_add_fetch(&R.caim[c]->wgen, 1, __ATOMIC_RELAXED);
+                                  else if (R.caim[c] && R.cwk[c]) { g_fbstale++; if (stale == 1) R.caim[c]->swbar = g_bargen + 1; } }
     R.on = 0; R.dloop = 0; vka_tex_feedback(NULL, NULL, 0);   // PEANUTS: R.dloop
     if (vka_nan_on()) vka_nan_pass(g_cb, R.cim, R.clv, R.cl0, R.nci);
 }
@@ -921,6 +927,10 @@ void vka_rp_set_rt(const p_set_rt *rt) { if (R.on && rt && rt_same(rt, 1, &R.rt,
 // default 0 until phone-checked); the counts are in the replay statistics line either way
 int vka_rp_game_barrier(uint32_t bits) {
     (void)bits;
+    // PEANUTS: DM_VK_FB_SNAP_STALE=1: a game barrier orders what the draws reading a snapshot drew before it: their attachments take a new snapshot after it (in this
+    // pass: R.cwns; drawn in an earlier pass: vka_img swbar, fb_snap_take). Terrain shadows in Tears of the Kingdom built up wrong when the barriers were passed over (=2)
+    g_bargen++;
+    if (R.on && VKA_ENV("DM_VK_FB_SNAP_STALE", 0) == 1) for (int c = 0; c < 8; c++) if (R.cwk[c]) R.cwns[c] = 1;
     if (!R.on) return 0;
     g_bar_in++;
     if (R.swrite || !VKA_ENV("DM_VK_BAR_KEEP", 1)) return 0;
@@ -946,13 +956,14 @@ void vka_rp_dfeed_stats(char *b, size_t n, double frames) {
 }
 // PEANUTS end
 void vka_rp_bar_stats(char *b, size_t n, double frames) {
-    static uint64_t i0, k0, l0, s0, c0, v0, r0;   // PEANUTS: s0, c0, v0 and r0 (DM_VK_FB_SNAP)
+    static uint64_t i0, k0, l0, s0, c0, v0, r0, t0, tb0;   // PEANUTS: s0, c0, v0 and r0 (DM_VK_FB_SNAP); t0, tb0 (DM_VK_FB_SNAP_STALE)
     uint64_t sv = vka_tex_fb_snap_views();
-    if (frames <= 0 || g_bar_in == i0) { if (n) b[0] = 0; i0 = g_bar_in; k0 = g_bar_kept; l0 = g_bar_late; s0 = g_fbsplit; c0 = g_fbsnap; v0 = sv; r0 = g_fbsnap_reuse; return; }
+    if (frames <= 0 || g_bar_in == i0) { if (n) b[0] = 0; i0 = g_bar_in; k0 = g_bar_kept; l0 = g_bar_late; s0 = g_fbsplit; c0 = g_fbsnap; v0 = sv; r0 = g_fbsnap_reuse; t0 = g_fbstale; tb0 = g_fbstale_bar; return; }
     snprintf(b, n, "game barriers inside a draw pass per frame: %.1f, %.1f taken inside it (DM_VK_BAR_KEEP), %.1f of those ended it later at a draw sampling its targets or writing memory; "
-             "%.1f passes ended for a draw sampling what another shader drew in them (DM_VK_FB_SNAP); %.1f attachment snapshots copied, %.1f kept from before, %.1f views of them (DM_VK_FB_SNAP)",
-             (g_bar_in - i0) / frames, (g_bar_kept - k0) / frames, (g_bar_late - l0) / frames, (g_fbsplit - s0) / frames, (g_fbsnap - c0) / frames, (g_fbsnap_reuse - r0) / frames, (sv - v0) / frames);
-    i0 = g_bar_in; k0 = g_bar_kept; l0 = g_bar_late; s0 = g_fbsplit; c0 = g_fbsnap; v0 = sv; r0 = g_fbsnap_reuse;
+             "%.1f passes ended for a draw sampling what another shader drew in them (DM_VK_FB_SNAP); %.1f attachment snapshots copied, %.1f kept from before, %.1f views of them (DM_VK_FB_SNAP); %.1f attachments drawn only by draws reading their snapshot, %.1f game barriers not ordering a snapshot read (DM_VK_FB_SNAP_STALE)",
+             (g_bar_in - i0) / frames, (g_bar_kept - k0) / frames, (g_bar_late - l0) / frames, (g_fbsplit - s0) / frames, (g_fbsnap - c0) / frames, (g_fbsnap_reuse - r0) / frames, (sv - v0) / frames,
+             (g_fbstale - t0) / frames, (g_fbstale_bar - tb0) / frames);
+    i0 = g_bar_in; k0 = g_bar_kept; l0 = g_bar_late; s0 = g_fbsplit; c0 = g_fbsnap; v0 = sv; r0 = g_fbsnap_reuse; t0 = g_fbstale; tb0 = g_fbstale_bar;
 }
 int vka_rp_is_open(void) { return R.on; }
 int vka_rp_open_for(const p_set_rt *rt, int has_rt) { return R.on && rt_same(rt, has_rt, &R.rt, R.has_rt); }
@@ -2452,7 +2463,11 @@ static int bar_hazard(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d) {
         if (!sh[st] || (st == 1 && d->rast_discard)) continue;
         if ((g_wk.pool[st] & VKA_POOL_READS) || g_wk.n[st] < 0) return 1;   // PEANUTS: pool bit only
         const vka_res *r = g_wk.r[st];
-        for (int i = 0; i < g_wk.n[st]; i++) if ((r[i].what == VKA_R_TEX || r[i].what == VKA_R_TBUF) && r[i].tid && vka_tex_id_in_pass_rec(r[i].tid, r[i].dim)) return 1;
+        for (int i = 0; i < g_wk.n[st]; i++) if ((r[i].what == VKA_R_TEX || r[i].what == VKA_R_TBUF) && r[i].tid && vka_tex_id_in_pass_rec(r[i].tid, r[i].dim)) {
+            // PEANUTS: DM_VK_FB_SNAP_STALE: a snapshot no other draw made stale is read instead of the attachment: the barrier does not order it
+            if (r[i].what == VKA_R_TEX && VKA_ENV("DM_VK_FB_SNAP_STALE", 0) == 2 && fb_snap_covers(vka_tex_id_img_rec(r[i].tid, r[i].dim))) { g_fbstale_bar++; continue; }
+            return 1;
+        }
     }
     return 0;
 }
@@ -2476,7 +2491,7 @@ static int fb_snap_ok(const vka_img *im) {
            !bc_fmt(&im->f) && (im->usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) && im->d.target == NVN_TEXTURE_TARGET_2D;
 }
 static void fb_draw_images(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d) {
-    g_dsn = 0;
+    g_dsn = 0; g_fbdn = 0;
     { int any = 0; for (int st = 0; st < VKA_NSTAGE; st++) if (sh[st] && sh[st]->fb_samp) any = 1;   // (a shader not yet seen sampling its pass's targets: its first such draw keeps the feedback loop)
       if (!any) return; }
     for (int st = 0; st < VKA_NSTAGE; st++) {
@@ -2489,14 +2504,28 @@ static void fb_draw_images(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d
             if (k == g_dsn) g_dsimg[g_dsn++] = im;
         }
     }
+    memcpy(g_fbdimg, g_dsimg, sizeof g_dsimg); g_fbdn = g_dsn;   // PEANUTS: DM_VK_FB_SNAP_STALE (rp_begin empties g_dsimg)
 }
+// PEANUTS begin: DM_VK_FB_SNAP_STALE (live, default 0): a draw that samples an attachment's snapshot and draws into that attachment leaves the snapshot as it is: the next
+// draws reading it see the image as it was before the run of such draws, not what the run drew. Breath of the Wild draws its grass in runs of 5-10 draws by kind, each kind
+// taking the colour of the ground at its root from the G-buffer it draws into; a new snapshot for each kind (and after each game barrier between them) cost 0.5 ms of GPU
+// per 1280x720 copy for 0.03 ms of drawing. Only where a blade's root falls on a blade drawn earlier in the run does it read the ground under it instead (as before the run).
+// A draw that does not sample the attachment and draws into it still takes a new snapshot (and ends the pass first, fb_snap_hazard)
+// `1`: only until the game's next barrier, which orders their reads as before (Tears of the Kingdom's terrain shadows built up wrong without); `2`: across barriers too
+static int fb_draw_samples(const vka_img *im) { for (int j = 0; j < g_fbdn; j++) if (g_fbdimg[j] == im) return 1; return 0; }
+static int fb_snap_covers(const vka_img *im) {   // im is an attachment of the open pass whose sampled views read a snapshot that no other draw made stale
+    if (!im) return 0;
+    for (uint32_t c = 0; c < R.ncolor && c < 8; c++) if (R.caim[c] == im) return R.snap[c] && !R.cwns[c];
+    return 0;
+}
+// PEANUTS end
 static int fb_snap_hazard(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d) {
     if (d->rast_discard || !sh[1] || !g_dsn) return 0;
     uint64_t key = sh[1]->key;
     for (int j = 0; j < g_dsn; j++)
         for (uint32_t c = 0; c < R.ncolor && c < 8; c++) if (R.caim[c] == g_dsimg[j]) {
             if (!R.snap[c]) { fb_split_note(key, 0, c); return 1; }   // (no snapshot in this pass: the pass began at a draw that did not sample it)
-            if (R.cwk[c] && (R.cwmix[c] || R.cwk[c] != key)) { fb_split_note(key, R.cwk[c], c); return 1; }
+            if (VKA_ENV("DM_VK_FB_SNAP_STALE", 0) ? R.cwns[c] : R.cwk[c] && (R.cwmix[c] || R.cwk[c] != key)) { fb_split_note(key, R.cwk[c], c); return 1; }   // PEANUTS: DM_VK_FB_SNAP_STALE
         }
     return 0;
 }
@@ -2526,7 +2555,9 @@ static vka_img *fb_snap_take(vka_img *im, int *copy) {
         return NULL;
     }
     uint32_t wg = __atomic_load_n(&im->wgen, __ATOMIC_RELAXED); uint64_t fr = vka_frame();
-    if (g_sn[e].valid && g_sn[e].frame == fr && g_sn[e].wgen == wg && VKA_ENV("DM_VK_FB_SNAP_REUSE", 1)) { *copy = 0; g_fbsnap_reuse++; return s; }
+    int stale_old = im->swbar && im->swbar != g_bargen + 1 && VKA_ENV("DM_VK_FB_SNAP_STALE", 0) == 1;   // PEANUTS: drawn by snapshot readers before a game barrier since
+    if (g_sn[e].valid && g_sn[e].frame == fr && g_sn[e].wgen == wg && !stale_old && VKA_ENV("DM_VK_FB_SNAP_REUSE", 1)) { *copy = 0; g_fbsnap_reuse++; return s; }
+    im->swbar = 0;   // PEANUTS: DM_VK_FB_SNAP_STALE: the copy takes what they drew
     vka_tex_own(s, g_cb);
     g_sn[e].valid = 1; g_sn[e].frame = fr; g_sn[e].wgen = wg; *copy = 1;
     return s;
@@ -3697,7 +3728,8 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
     // it) announces the feedback loop (VK_EXT_attachment_feedback_loop_dynamic_state): the colour aspect whenever a colour attachment is sampled, depth only when the draw writes
     // depth. A tiling driver (Turnip) then renders that pass in system memory, where the reads see the pass's own writes, and flushes between overlapping primitives; in tile
     // memory they read what the image held before the pass (TU_DEBUG=sysmem did the same for every pass of every game). Each fragment shader that does it is logged once
-    if (fb_snap && fs) { uint64_t key = fs->key; for (uint32_t i = 0; i < R.ncolor && i < 8; i++) if (R.cf[i] && k.att[i].mask) { if (!R.cwk[i]) R.cwk[i] = key; else if (R.cwk[i] != key) R.cwmix[i] = 1; } }   // PEANUTS: DM_VK_FB_SNAP: who drew into each attachment
+    if (fb_snap && fs) { uint64_t key = fs->key; for (uint32_t i = 0; i < R.ncolor && i < 8; i++) if (R.cf[i] && k.att[i].mask) { if (!R.cwk[i]) R.cwk[i] = key; else if (R.cwk[i] != key) R.cwmix[i] = 1;
+                                                                                                         if (!fb_draw_samples(R.caim[i])) R.cwns[i] = 1; } }   // PEANUTS: DM_VK_FB_SNAP: who drew into each attachment (cwns: DM_VK_FB_SNAP_STALE)
     if (V.fb_loop) {
         // PEANUTS begin: R.dloop: the depth aspect stays in the loop for every depth-writing draw after one that sampled and wrote depth
         uint32_t fm_own = (fbl_seen & VK_IMAGE_ASPECT_COLOR_BIT) | ((fbl_seen & VK_IMAGE_ASPECT_DEPTH_BIT) && DY.dw ? VK_IMAGE_ASPECT_DEPTH_BIT : 0);
