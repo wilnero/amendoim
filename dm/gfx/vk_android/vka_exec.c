@@ -28,7 +28,9 @@ static qstate S;
 enum { NQS = 8 };
 static qstate g_qs[NQS]; static int g_nqs;
 enum { NSLOT = 8 };
-enum { NCHUNK = 32 };
+// PEANUTS: 64 parts (was 32). Tears of the Kingdom's sky (~6,900 draws a frame, G100): with DM_VK_CHUNK 150 the 32 parts ran out at 4,800 draws, and the last ~2,100
+// (lighting, clouds, post) went in one part the GPU got only when the recording ended, while the game waited for the frame's fence (DM_VK_PARTLOG, DM_VK_SYNCLOG)
+enum { NCHUNK = 64 };
 static struct { VkCommandBuffer cb; uint64_t fence; VkCommandBuffer x[NCHUNK]; VkFence vf; int vf_on; } g_slot[NSLOT];   // vf: set when its commit had no timeline signal (vf_on)   // x: the command buffers a submission goes on in once it hands its first part to the queue (chunk)
 static unsigned g_slot_i;
 static int g_chunk_draws = -1, g_nx; static uint64_t g_chunk_d0;   // chunk(): draws a part, parts this submission, draws at its part's start
