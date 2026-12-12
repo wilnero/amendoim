@@ -52,13 +52,16 @@ final class Prefs {
     static void rumbleDefault(Context c, boolean on) { of(c).edit().putBoolean("rumble", on).commit(); }
     static boolean rumble(Context c, String titleId) { return of(c).getBoolean(gameKey("rumble", titleId), rumble(c)); }
     static void rumble(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("rumble", titleId), on).commit(); }
-    /** Use fast cores (Native.pinThreads): the main screen's default (off: not measured yet, and it may work against the ADPF hint session of vka_perf.c), then each game's own */
-    static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", false); }
+    /** PEANUTS: Use fast cores and CPU boost start on where Android has no ADPF hint session (before Android 13, vka_perf.c): there the scheduler left the replay thread on
+     *  slow clocks (Moto G100 on Android 12: most games ran better with both on). From Android 13 they start off, as before, so they don't work against the hint session */
+    static final boolean NO_ADPF = android.os.Build.VERSION.SDK_INT < 33;
+    /** Use fast cores (Native.pinThreads): the main screen's default (NO_ADPF), then each game's own */
+    static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", NO_ADPF); }
     static void pinThreadsDefault(Context c, boolean on) { of(c).edit().putBoolean("pin_threads", on).commit(); }
     static boolean pinThreads(Context c, String titleId) { return of(c).getBoolean(gameKey("pin_threads", titleId), pinThreads(c)); }
     static void pinThreads(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("pin_threads", titleId), on).commit(); }
-    /** CPU boost (dev.peanuts.perf.CpuBoost): each game's own, off unless turned on; it works with Use fast cores on */
-    static boolean cpuBoost(Context c, String titleId) { return of(c).getBoolean(gameKey("cpu_boost", titleId), false); }
+    /** CPU boost (dev.peanuts.perf.CpuBoost): each game's own, NO_ADPF unless set (a phone without Qualcomm's BoostFramework only logs it); it works with Use fast cores on */
+    static boolean cpuBoost(Context c, String titleId) { return of(c).getBoolean(gameKey("cpu_boost", titleId), NO_ADPF); }
     static void cpuBoost(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("cpu_boost", titleId), on).commit(); }
     // PEANUTS begin: Xbox button label swap removed (owner 2026-11-26). Peanuts' Button mapping already maps face buttons by label (PEANUTS_PAD_MAP), which wins
     // over the swap's A/B, and its label redraw (DM_XBOX_LABELS) then drew the prompts wrong; DM_XBOX_LABELS / DM_PAD_LABELLED stay as Advanced switches. Once, at the

@@ -92,8 +92,8 @@ public final class Settings {
                 throw new Request.Bad("bad_value", k + " is system, an installed driver or default, not " + value
                         + (drivers == null || drivers.isEmpty() ? ". No driver is installed." : ". Installed: " + String.join(", ", drivers) + "."));
             }
-            case "fast_cores": {   // per game: Prefs.pinThreads(c, id, on), default = the main screen's; every game: Prefs.pinThreadsDefault, default = off
-                if (dflt) return perGame ? new Change(k, true, null, "next_start") : new Change(k, false, false, "next_start");
+            case "fast_cores": {   // per game: Prefs.pinThreads(c, id, on), default = the main screen's; every game: Prefs.pinThreadsDefault, default = on before Android 13 (Prefs.NO_ADPF)
+                if (dflt) return perGame ? new Change(k, true, null, "next_start") : new Change(k, false, android.os.Build.VERSION.SDK_INT < 33, "next_start");
                 Boolean b = onOff(v);
                 if (b == null) throw bad(k, "on, off or default", v);
                 return new Change(k, perGame, b, "next_start");
