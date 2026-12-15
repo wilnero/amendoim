@@ -724,6 +724,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         // Game resolution: the game's own setting, else the main screen's: the window size the host gives the game (window_fn), or the graphics scale and operation
         // mode that give that size (graphics_scale rows), as its profile says (Profile.resolutionEnv); nothing for a game with neither
         Profile prof = Profile.of(id);
+        env.addAll(G100Profile.env(this, id));   // the G100 table's host switches (G100Profile): first, so every later line wins
         ScreenMode.env(this, id, env);   // PEANUTS: Console mode (DM_OPMODE) for a game whose Resolution does not set it
         ResScale.env(this, id, env);   // PEANUTS: Resolution scale (DM_RES_SCALE) when it is not 1x
         dev.peanuts.Companion.env(this, id, env);   // PEANUTS: companions off (PN_COMPANION=off) when the title's Second screen is Off
@@ -1114,6 +1115,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             } catch (java.io.FileNotFoundException e) {   // an APK built without fontTools: the host's [YELLOW] line says so
             } catch (IOException e) { unknownNotes.add("[nxlaunch] the button-icon font is not placed (" + e.getMessage() + "): button icons in game text draw as '?'"); }
             String gpuNote = settingsEnv(id, pack, env);   // PEANUTS: pass the pack build for FPSLocker selection
+            if (G100Profile.has(this, id)) unknownNotes.add("[g100] G100 profile for this game (the game's own settings win): " + G100Profile.summary(this, id));
             cheatsMerged = false;   // PEANUTS: decided anew at each start (this screen's object may start a game again)
             File modHome = dev.peanuts.build.NspDirect.gameHome(game);   // PEANUTS: mods beside direct/, .nup, or inside folder dump
             cheatMods = dev.peanuts.mods.ModRuntime.cheatsDirs(modHome, id, packDir);   // PEANUTS: for cheatsEnv (ModCheats)

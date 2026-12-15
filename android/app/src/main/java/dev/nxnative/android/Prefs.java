@@ -58,10 +58,10 @@ final class Prefs {
     /** Use fast cores (Native.pinThreads): the main screen's default (NO_ADPF), then each game's own */
     static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", NO_ADPF); }
     static void pinThreadsDefault(Context c, boolean on) { of(c).edit().putBoolean("pin_threads", on).commit(); }
-    static boolean pinThreads(Context c, String titleId) { return of(c).getBoolean(gameKey("pin_threads", titleId), pinThreads(c)); }
+    static boolean pinThreads(Context c, String titleId) { Boolean g = G100Profile.bool(c, titleId, "fast_cores"); return of(c).getBoolean(gameKey("pin_threads", titleId), g != null ? g : pinThreads(c)); }
     static void pinThreads(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("pin_threads", titleId), on).commit(); }
     /** CPU boost (dev.peanuts.perf.CpuBoost): each game's own, NO_ADPF unless set (a phone without Qualcomm's BoostFramework only logs it); it works with Use fast cores on */
-    static boolean cpuBoost(Context c, String titleId) { return of(c).getBoolean(gameKey("cpu_boost", titleId), NO_ADPF); }
+    static boolean cpuBoost(Context c, String titleId) { Boolean g = G100Profile.bool(c, titleId, "boost"); return of(c).getBoolean(gameKey("cpu_boost", titleId), g != null ? g : NO_ADPF); }
     static void cpuBoost(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("cpu_boost", titleId), on).commit(); }
     // PEANUTS begin: Xbox button label swap removed (owner 2026-11-26). Peanuts' Button mapping already maps face buttons by label (PEANUTS_PAD_MAP), which wins
     // over the swap's A/B, and its label redraw (DM_XBOX_LABELS) then drew the prompts wrong; DM_XBOX_LABELS / DM_PAD_LABELLED stay as Advanced switches. Once, at the
@@ -249,7 +249,10 @@ final class Prefs {
         return v > 0 && p != null && v < p.fpsLimitMin ? p.fpsLimitMin : v;
     }
     /** The recommended frame rate cap as the launcher stores it (Recommend.cap), null for none */
-    static Integer recCap(Context c, String titleId) { return Recommend.cap(rec(c, titleId, Recommend.FPS_CAP), limited(titleId)); }
+    static Integer recCap(Context c, String titleId) {   // the G100 table's cap (G100Profile) comes before the profile's recommend rows
+        Integer g = Recommend.cap(G100Profile.get(c, titleId, "fps"), limited(titleId));
+        return g != null ? g : Recommend.cap(rec(c, titleId, Recommend.FPS_CAP), limited(titleId));
+    }
     /** Game settings › Reset to defaults: every choice of the game's own back to the main screen's default (Extra environment's lines stay) */
     static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "console_mode", "res_scale"};   // PEANUTS: console_mode (ScreenMode), res_scale (ResScale)
     static void resetGame(Context c, String titleId) {

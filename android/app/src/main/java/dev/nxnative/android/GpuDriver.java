@@ -89,6 +89,10 @@ final class GpuDriver {
      *  system's (also when the picked one was removed) */
     static Info selected(Context c, String titleId) {
         String s = choice(c, titleId);
+        if (s == null) {   // the G100 table's driver (G100Profile), when it is installed
+            String g = G100Profile.get(c, titleId, "driver");
+            if (g != null) for (Info i : installed(c)) if (i.dir.getName().equals(g)) return i;
+        }
         if (s == null) s = Prefs.recommendedDriver(c, titleId);
         if (s == null) return selected(c);
         if (s.equals(SYSTEM)) return null;

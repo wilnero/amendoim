@@ -1,0 +1,29 @@
+# Perfis do Moto G100 (Adreno 650, Android 12), lidos pelo G100Profile.java: valem só nesse celular (Build.DEVICE "nio").
+# Um jogo por linha: <title ID> <TAB> <chave>=<valor> separados por espaços. O que o jogador escolher no jogo vale por cima.
+#   driver=<pasta em files/gpu_drivers, sem .zip>  mode=handheld|docked  fps=<limite, nas palavras do recommend: 60, 30, own...>
+#   fast_cores=on|off  boost=on|off  env.<CHAVE>=<valor> (antes do Extra environment, do env.txt e do env-<id>.txt, que valem por cima)
+# Medições: as notas do projeto do G100 (CLAUDE.md, ANALISE-RESOLUCAO.md e RESULTADOS-2026-12-09.md, fora do repositório).
+#
+# BotW: Handheld a 30 fixos; STALE 1 (o 2 faz a água piscar, 2026-12-14); limite de imagens para não encher a memória da GPU (2026-12-13)
+01007EF00011E000	driver=Turnip_G100_dev mode=handheld fps=30 fast_cores=on boost=on env.DM_VK_FB_SNAP_STALE=1 env.DM_VK_IMG_LIMIT_MB=2048
+# TOTK: limitado pela GPU, Handheld a 30; STALE 1 (o 2 erra sombras); sem a preparação em near = 0 (o jogo usa near = -w)
+0100F2C0115B6000	driver=Turnip_G100_dev mode=handheld fps=30 fast_cores=on boost=on env.DM_VK_FB_SNAP_STALE=1 env.DM_VK_PSO_PREP_DEPTH0=0
+# SMO: Handheld a 60 (GPU 11,5 ms; em Docked, 57 fps)
+0100000000010000	driver=Turnip_G100_dev mode=handheld fast_cores=on boost=on env.DM_VK_PSO_PREP_DEPTH0=0
+# SM3DW + Bowser's Fury: 60 fps só com fast cores e boost (sem eles, 39-46)
+010028600EBDA000	driver=Mainline_Turnip_v32 fast_cores=on boost=on
+# ACNH: o G100 dev travou a GPU duas vezes; no v32, 406 s sem erro. Limitado pela CPU: Handheld
+01006F8002326000	driver=Mainline_Turnip_v32 mode=handheld fast_cores=on boost=on
+# Dragon Ball Sparking! ZERO: v32 (hang no G100 dev); Handheld oferecido pelo PerfHint e aceito
+010035F022078000	driver=Mainline_Turnip_v32 mode=handheld fast_cores=on boost=on
+# Hollow Knight: v32
+0100633007D48000	driver=Mainline_Turnip_v32
+# Echoes of Wisdom: 30 fps
+01008CF01BAAC000	driver=Turnip_G100_dev fps=30
+# Pokémon Legends: Arceus: 30 fps
+01001F5010DFA000	driver=Turnip_G100_dev fps=30
+# Metroid Dread, Metroid Prime Remastered, Silksong e Hades II: 60 fps com o padrão do app (G100 dev, fast cores e boost ligados)
+010093801237C000	driver=Turnip_G100_dev
+010012101468C000	driver=Turnip_G100_dev
+010013C00E930000	driver=Turnip_G100_dev
+0100A00019DE0000	driver=Turnip_G100_dev
