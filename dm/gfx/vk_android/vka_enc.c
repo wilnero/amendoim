@@ -34,7 +34,7 @@
     X(vkCmdDrawIndirectCount) X(vkCmdDrawIndexedIndirectCount) X(vkCmdBeginQuery) X(vkCmdEndQuery) \
     X(vkCmdSetAttachmentFeedbackLoopEnableEXT) /* PEANUTS: feedback loops (vka_draw.c), recorded in order with the draws */
 #define ENC_ID(f) E_##f,
-enum { E_WRAP = 0, E_CALL, ENC_FNS(ENC_ID) E_N };
+enum { E_WRAP = 0, E_CALL, E_CALLP, ENC_FNS(ENC_ID) E_N };   // E_CALLP: DM_VK_SPLIT's packets (vka_enc_callp_begin), counted with the push descriptors
 #define ENC_REAL(f) PFN_##f f;
 static struct { ENC_FNS(ENC_REAL) } R;   // the driver's entry points
 
@@ -443,7 +443,7 @@ static void run(const hdr *h) {
     case E_vkCmdBeginQuery: { C(r_qry); R.vkCmdBeginQuery(r->cb, r->qp, r->q, r->f); break; }
     case E_vkCmdEndQuery: { C(r_qry); R.vkCmdEndQuery(r->cb, r->qp, r->q); break; }
     case E_vkCmdSetAttachmentFeedbackLoopEnableEXT: { C(r_val); R.vkCmdSetAttachmentFeedbackLoopEnableEXT(r->cb, r->v[0]); break; }   // PEANUTS: feedback loops
-    case E_CALL: { C(r_call); r->fn((const uint8_t *)r + A8(sizeof *r)); break; }
+    case E_CALL: case E_CALLP: { C(r_call); r->fn((const uint8_t *)r + A8(sizeof *r)); break; }
     default: break;
     }
     #undef C
@@ -551,6 +551,18 @@ int vka_enc_call(void (*fn)(const void *), const void *arg, size_t n) {
     BEGIN(r_call, E_CALL, A8(n)); r->fn = fn; cpy(&at, arg, n); END();
     return 1;
 }
+// DM_VK_SPLIT (vka_draw.c): a function of the replay's own, as vka_enc_call, whose argument of n bytes the caller writes straight into the ring (the pointer returned;
+// NULL: the encoder is not recording cb, the caller does the work itself) and hands over with vka_enc_callp_end, with no other encoder call in between. Counted with the push descriptors
+static uint32_t g_callp_size;
+void *vka_enc_callp_begin(VkCommandBuffer cb, void (*fn)(const void *), size_t n) {
+    if (!mine(cb)) return NULL;   // (a command buffer the encoder is not recording: its calls are direct)
+    BEGIN(r_call, E_CALLP, A8(n)); r->fn = fn; g_callp_size = r->h.size;
+    return at;
+}
+void vka_enc_callp_end(void) { rec_done(g_callp_size); }
+// The driver's own vkCmdPushDescriptorSetKHR (the locked one where vka_dev.c locks it), for a call made on the encoder thread into the command buffer being recorded: the vk
+// table's entry would put it back into the ring
+PFN_vkCmdPushDescriptorSetKHR vka_enc_push_real(void) { return R.vkCmdPushDescriptorSetKHR ? R.vkCmdPushDescriptorSetKHR : vk.vkCmdPushDescriptorSetKHR; }
 // The replay thread goes on in another command buffer (a part of the submission, vka_exec.c chunk) whose reset and begin it queued with vka_enc_call
 void vka_enc_switch(VkCommandBuffer cb) { atomic_store(&g_ecb, cb); flush_pub(); }   // (the part's submit handed over at once)
 // The pace line's view of the encoder: per frame, the time of each kind of call (from the timed sample) and their counts, since the last reading
@@ -563,7 +575,7 @@ void vka_enc_pace(char *b, size_t n, double frames) {
     for (int i = 0; i < E_N; i++) {
         uint64_t kn = __atomic_load_n(&g_kn[i], __ATOMIC_RELAXED), kt = __atomic_load_n(&g_kt[i], __ATOMIC_RELAXED), ktn = __atomic_load_n(&g_ktn[i], __ATOMIC_RELAXED);
         uint64_t dn = kn - ln[i], dt = kt - lt[i], dtn = ktn - ltn[i]; ln[i] = kn; lt[i] = kt; ltn[i] = ktn;
-        int g = i == E_vkCmdPushDescriptorSetKHR ? G_PUSH : i == E_vkCmdDraw || i == E_vkCmdDrawIndexed || i == E_vkCmdDrawIndirect || i == E_vkCmdDrawIndexedIndirect || i == E_vkCmdDrawIndirectCount || i == E_vkCmdDrawIndexedIndirectCount || i == E_vkCmdDrawMeshTasksEXT ? G_DRAW
+        int g = i == E_vkCmdPushDescriptorSetKHR || i == E_CALLP ? G_PUSH : i == E_vkCmdDraw || i == E_vkCmdDrawIndexed || i == E_vkCmdDrawIndirect || i == E_vkCmdDrawIndexedIndirect || i == E_vkCmdDrawIndirectCount || i == E_vkCmdDrawIndexedIndirectCount || i == E_vkCmdDrawMeshTasksEXT ? G_DRAW
               : i == E_vkCmdBindPipeline ? G_PIPE : i == E_vkCmdBindVertexBuffers2 || i == E_vkCmdBindIndexBuffer || i == E_vkCmdBindIndexBuffer2KHR || i == E_vkCmdSetVertexInputEXT ? G_VTX   // PEANUTS: bounded draw ranges
               : i == E_vkCmdBindDescriptorSets || i == E_vkCmdPushConstants ? G_SETS
               : i == E_vkCmdBeginRendering || i == E_vkCmdEndRendering || i == E_vkCmdBeginRenderPass || i == E_vkCmdEndRenderPass || i == E_vkCmdClearAttachments ? G_PASS

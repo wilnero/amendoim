@@ -742,6 +742,9 @@ void vka_enc_stop(void);                    // before vkEndCommandBuffer / a sub
 void vka_enc_sync(void);                    // every deferred call made (a direct call that must land in order follows)
 int vka_enc_on(void);
 int vka_enc_call(void (*fn)(const void *), const void *arg, size_t n);   // fn on the encoder thread in order (1), or 0: encoder off
+void *vka_enc_callp_begin(VkCommandBuffer cb, void (*fn)(const void *), size_t n);   // DM_VK_SPLIT: room for fn's argument in the ring (NULL: the encoder is not recording cb); then vka_enc_callp_end
+void vka_enc_callp_end(void);
+PFN_vkCmdPushDescriptorSetKHR vka_enc_push_real(void);   // the driver's push, for a call on the encoder thread
 // PEANUTS: render conditions the GPU decides (DM_VK_RC_GPU, vka_exec.c): vka_rcg_begin just before a draw's or a dispatch's own vkCmd* (vka_draw.c), vka_rcg_close after it and before
 // a pass ends (the conditional rendering begun inside a pass ends inside it)
 void vka_rcg_begin(void);
