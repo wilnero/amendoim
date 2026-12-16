@@ -27,8 +27,10 @@ static inline int dm_host_thread_join(pthread_t thread, void **result) {
     return r;
 }
 
-// The message and its newline under one stream lock: written apart, another thread's line could land between them and two messages share a log line
-#define LOG(...) do { flockfile(stderr); fprintf(stderr, "[dm] " __VA_ARGS__); fputc('\n', stderr); funlockfile(stderr); } while (0)
+// The message and its newline in one fprintf call: fprintf holds the stream's lock for the whole call, so another thread's line cannot land between them.
+// C evaluates the arguments before the call, so none runs with stderr's lock held. An argument may run guest code that asks the host for a lock (svcGetInfo
+// takes g_map_lock); while a thread held stderr's lock across it, a thread that held that lock and logged waited for stderr, and each waited for the other (#2314)
+#define LOG(fmt, ...) ((void)fprintf(stderr, "[dm] " fmt "\n", ##__VA_ARGS__))
 #define die(...) do { LOG("FATAL " __VA_ARGS__); abort(); } while (0)
 #include "plat/plat.h"   // the services whose system interface differs between Apple and Android (time, thread slots, thread suspension, memory copies, ...)
 
@@ -134,7 +136,8 @@ enum { OBS_UE_MALLOC = 21,                                       // Unreal's FMa
        // PEANUTS: 28-34 were Switch 2 games' gates (Pokopia, Ocarina of Time, Donkey Kong Bananza, Mario Kart World, Mario Tennis Fever), removed with
        // their profiles and host files (Switch 1 only; peanuts/scripts/dropped.py). The numbers stay taken: a rewritten module may still name them
        // 35, 36 and 37 are mod libraries' (dm/mods/ctgp, dm/mods/dbfz; peanuts/obs-gates.tsv): each registers its callbacks by name and number when the host opens it (hle_mod.c, dm_mod.h)
-       OBS_MAX = 38 };   // PEANUTS: 28-34 have no callback here (the Switch 2 games' gates, above)
+       OBS_GUEST_LOCK = 38,                                            // PEANUTS: a lock the game's own code lacks, around a function two of its threads run at once (hle_thread.c guest_lock): bit 8 = leave (0 = enter), bits 9-12 the lock
+       OBS_MAX = 39 };   // PEANUTS: 28-34 have no callback here (the Switch 2 games' gates, above)
 // A gate number's bits from 8 up are a parameter for its callback (OBS_REGION_GOT: the register that holds the address). Callbacks read the registers; a write to x0–x29 takes
 // effect when the gate returns (entry.S restores them from the frame), which OBS_STDALLOC_INIT and OBS_UE_REGION do
 void gate_obs_set(int id, void (*fn)(uint64_t *regs, int param));

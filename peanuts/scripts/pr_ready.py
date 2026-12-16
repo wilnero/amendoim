@@ -14,7 +14,7 @@ combined kit version per game (kits.py next).
 --impact prints only the non-blocking impact analysis for shared-code changes (peanuts/scripts/pr_impact.py: the profiles it reaches, how many have a
 smoke route, 1 game to check and a shortlist of up to 4 to run; pr_impact.py --json gives it as JSON; always exits 0 unless git fails).
 --vk-work <dir> adds to it, for a change that can change a shader library, the translator entries of the games peanuts/scripts/vk_impact.py measured into <dir>.
---logs <file | folder | zip> (repeatable) reads the device runs' logs (Settings > Share log) and vk_pipelines.keys through dm/tools/log_digest.py and checks
+--logs <file | folder | zip> (repeatable) reads the device runs' logs (Settings > Help > Share log) and vk_pipelines.keys through dm/tools/log_digest.py and checks
 the runs (run, below); --fetch downloads the GitHub attachments the --body links to and checks them the same way (nothing is downloaded without it).
 
 Must fix (exit 1):
@@ -779,6 +779,10 @@ def script_findings(base, head, mb):
 CHAIN_FALLBACK = re.compile(r'^dm/gfx/tools/(dmsh_[^/]+(/.*)?|vk_android_(build|spv|delta|spvn)\.py|vk_android_spv_native/spvn\.c)$'
                             r'|^dm/gfx/nvn/dmsh_abi(_vk)?\.h$|^dm/third_party/ryujinx/src/Ryujinx\.Graphics\.Shader/')
 CHAIN_LISTS = (('dm/gfx/tools/dmsh_chain.py', 'FILES'), ('dm/gfx/tools/vk_android_build.py', 'VK_FILES'))
+# PEANUTS: the translator's vendored source, the three projects it is compiled from (dm/gfx/tools/xlate_tree.py DIRS): the file lists name only
+# Ryujinx.Graphics.Shader, so an edit of Spv.Generator or Ryujinx.Common was not counted as a chain change (#2029). CONTRIBUTING.md asks a change
+# under dm/third_party/ryujinx for the shader impact report, and vk_impact.py's CHAIN already counts it
+CHAIN_TRANSLATOR = 'dm/third_party/ryujinx/src/'
 REWRITER_LIST = ('scripts/pack_android.py', 'REWRITER')
 SHARED_RUNTIME = re.compile(r'^dm/(host|gfx/vk_android|gfx/nvn)/')
 TESTED_LINE = re.compile(r'(?im)^\W*(tested on|regress(ion)?( check| run)?)\b')
@@ -839,12 +843,14 @@ def code_form(text):
 
 
 def chain_test(rev):
-    """The chain guardrail's test of a path: named by a file list of CHAIN_LISTS at <rev>, or CHAIN_FALLBACK when <rev> has none"""
+    """The chain guardrail's test of a path: named by a file list of CHAIN_LISTS at <rev>, or CHAIN_FALLBACK when <rev> has none; with either, the
+    translator's vendored source (CHAIN_TRANSLATOR)"""
     entries = []
     for path, name in CHAIN_LISTS:
         got = listed_files(rev, path, name, os.path.dirname(os.path.dirname(path)))
         if got: entries += got
-    return (lambda p: in_list(p, entries)) if entries else (lambda p: bool(CHAIN_FALLBACK.match(p)))
+    named = (lambda p: in_list(p, entries)) if entries else (lambda p: bool(CHAIN_FALLBACK.match(p)))
+    return lambda p: p.startswith(CHAIN_TRANSLATOR) or named(p)
 
 
 def guard_findings(base, head, body=None):
@@ -1097,7 +1103,7 @@ def run_findings(base, head, mb, logs, body=None, fetched=()):
         if r['r3']: fix.append(('run', f"{r['name']}: Turnip 27.0.0-R3 ({r['driver']}); run on another Turnip build, never R3"))
         c = r['commit']
         if not c or c == 'unknown':
-            warn.append(('run', f"{r['name']}: the log does not say which commit it was built from (attach the whole log, Settings > Share log)"))
+            warn.append(('run', f"{r['name']}: the log does not say which commit it was built from (attach the whole log, Settings > Help > Share log)"))
         elif subprocess.run(['git', 'rev-parse', '-q', '--verify', f'{c}^{{commit}}'], capture_output=True).returncode:
             warn.append(('run', f"{r['name']}: built from {c}, not a commit of this checkout: rerun on the PR head"))
         else:
@@ -1113,7 +1119,7 @@ def run_findings(base, head, mb, logs, body=None, fetched=()):
     for g in new:
         mine = [r for r in runs if r['gid'] == g]
         if not mine:
-            fix.append(('run', f'{g}: a new game, and no run log of it among the logs given: attach the log of each run (Settings > Share log)')); continue
+            fix.append(('run', f'{g}: a new game, and no run log of it among the logs given: attach the log of each run (Settings > Help > Share log)')); continue
         kinds = {r['kind'] for r in mine}
         # the evidence tiers (CONTRIBUTING.md, Device evidence): Tier A lands with any named phone's log; Tier B (the release list) needs PLAY_MIN minutes on a
         # named Turnip build that is not 27.0.0-R3 (an R3 run is a must-fix above); the Qualcomm system driver is a bonus, so its absence is never flagged

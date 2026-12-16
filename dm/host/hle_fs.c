@@ -61,8 +61,10 @@ typedef struct {
     int mount_refs;                  // duplicate mount count for non-save mounts
     // PEANUTS end
     int ro;
+    int scratch;                     // owns an empty host directory for a RAM-disk mount
     int txn_root;                    // canonical mount entry for this backing transaction, or -1
     int save;                        // mounted as save data (a transaction, or its read-only fallback): Unmount frees its name (h_fs_Unmount)
+    int held;                        // a save the game has mounted and not unmounted since: another mount of its name fails (mount_rom_ex)
     _Atomic int poison;              // failure state belongs to this backing, not to the process
     _Atomic uint64_t first_write_ns;
 } mount_t;
@@ -348,11 +350,12 @@ static int img_path_ref(const char *p, int *mi, int64_t *k, int *si, uint16_t *g
 // PEANUTS: the RomFS overlay is attached inside the RomFS mount
 // rom: the game's own RomFS (nn::fs::MountRom, under whatever name the game gives it: "rom", Trinity's "data", ...): the mods' folders (DM_ROMFS_OVERLAY) attach to it
 // PEANUTS: rom 2 is the SD card (h_fs_MountSdCard): the mods' SD card folders (DM_SDCARD_OVERLAY) attach to it the same way
-static Result mount_rom_ex(const char *name, const char *dir, int ro, int txn, int soft, int rom) {
+static Result mount_rom_ex(const char *name, const char *dir, int ro, int txn, int soft, int rom, int scratch) {
     pthread_once(&g_txn_lock_once, txn_locks_init);
     PATH_LOCK(); pthread_mutex_lock(&g_lock);
     for (int i = 0; i < g_nmnt; i++)
         if (!strcmp(g_mnt[i].name, name)) {
+            if (scratch) { pthread_mutex_unlock(&g_lock); return RES_MOUNT_NAME_EXISTS; }
             // PEANUTS begin: duplicate non-save mounts of the same dir increment mount_refs so a single Unmount keeps them mounted; a different dir returns 0x7802 (MountNameAlreadyExists)
             if (!g_mnt[i].save) {
                 if (!txn && !strcmp(g_mnt[i].dir, dir)) { g_mnt[i].mount_refs++; pthread_mutex_unlock(&g_lock); return RES_OK; }
@@ -360,9 +363,14 @@ static Result mount_rom_ex(const char *name, const char *dir, int ro, int txn, i
                 pthread_mutex_unlock(&g_lock); return RES_MOUNT_NAME_EXISTS;
             }
             // PEANUTS end
-            // A save mounted under a name that already holds another user's save, with no Unmount between: on Horizon the mount fails (the name exists); here the name keeps
-            // the save it has, which the game then reads as the other user's
+            // A save whose name the game holds (mounted, no Unmount since): on Horizon a second mount of the name fails with 0x7802 until the Unmount. DOOM Eternal's save jobs
+            // rely on it: each mounts "savedir", retries every 100 ms while the mount fails, and serializes into one buffer they share; answered with success, an autosave
+            // and a profile save ran at once and one file was written with the other's bytes
+            if (txn && g_mnt[i].held) { pthread_mutex_unlock(&g_lock); return RES_MOUNT_NAME_EXISTS; }
+            // A save mounted under a name that keeps another user's save (one user: Unmount leaves the entry): the name keeps the save it has, which the game then reads
+            // as the other user's
             if (txn && g_mnt[i].save && g_mnt[i].commit[0] && strcmp(g_mnt[i].commit, dir)) LOG("[RED] fs mount %s: the name still holds the save %s, not %s (no Unmount before it)", name, g_mnt[i].commit, dir);
+            if (txn) g_mnt[i].held = 1;
             pthread_mutex_unlock(&g_lock); return RES_OK;
         }
     // PEANUTS begin: take an entry an Unmount freed, unless a mounted entry still shares its transaction (txn_root) or save fds are still open on it:
@@ -381,7 +389,7 @@ static Result mount_rom_ex(const char *name, const char *dir, int ro, int txn, i
     if (s == g_nmnt && g_nmnt >= MAX_MOUNT) die("mount table full");
     strlcpy(g_mnt[s].name, name, sizeof g_mnt[0].name);
     g_mnt[s].ro = ro; g_mnt[s].overlay[0] = 0; g_mnt[s].commit[0] = 0;
-    g_mnt[s].txn_root = -1; g_mnt[s].save = txn;
+    g_mnt[s].txn_root = -1; g_mnt[s].save = txn; g_mnt[s].scratch = scratch; g_mnt[s].held = txn;
     g_mnt[s].img_slot = -1; g_mnt[s].mount_refs = txn ? 0 : 1;   // PEANUTS: non-save mount refcount and detached image slot
     atomic_store(&g_mnt[s].poison, 0);
     atomic_store(&g_mnt[s].first_write_ns, 0);
@@ -463,7 +471,7 @@ static Result mount_rom_ex(const char *name, const char *dir, int ro, int txn, i
     return RES_OK;
 }
 // PEANUTS: the RomFS overlay is attached inside the RomFS mount
-static Result mount_ex(const char *name, const char *dir, int ro, int txn, int soft) { return mount_rom_ex(name, dir, ro, txn, soft, 0); }
+static Result mount_ex(const char *name, const char *dir, int ro, int txn, int soft) { return mount_rom_ex(name, dir, ro, txn, soft, 0, 0); }
 static Result mount(const char *name, const char *dir, int ro) { return mount_ex(name, dir, ro, 0, 0); }
 
 // APFS is case-insensitive by default, Horizon paths are case-sensitive: every component is looked up exactly by guest name.
@@ -695,7 +703,7 @@ HLE_FORCE("_ZN2nn2fs8MountRomEPKcPvm", "fsp-srv; rom → host RomFS directory", 
         return RES_TARGET_NOT_FOUND;
     }
     // PEANUTS: the RomFS overlay is attached inside the RomFS mount
-    return mount_rom_ex(name, nd && *nd ? nb : envdir("DM_ROMFS", "romfs", b, sizeof b), 1, 0, 0, 1);   // the overlay attaches inside the mount, whatever the name
+    return mount_rom_ex(name, nd && *nd ? nb : envdir("DM_ROMFS", "romfs", b, sizeof b), 1, 0, 0, 1, 0);   // the overlay attaches inside the mount, whatever the name
 }
 // SDK 19+ overloads with a program index after the name (Metroid Prime 4: Beyond; a Switch 2 Edition's program 1, which reads program 0's RomFS too: Super Mario Bros. Wonder
 // mounts its own as "content" and the original's as "conorig"). Index n mounts DM_ROMFS_PROGRAM_<n> (a directory or a RomFS / .nup spec, as DM_ROMFS); without one, index 0
@@ -896,7 +904,7 @@ static Result mount_sd(const char *name) {
     char *roots = ov ? strdup(ov) : NULL, *save = NULL;
     for (char *r = roots ? strtok_r(roots, ":", &save) : NULL; r; r = strtok_r(NULL, ":", &save)) sd_mirror_dirs(r, d);
     free(roots);
-    return mount_rom_ex(name, d, 0, 0, 0, 2);
+    return mount_rom_ex(name, d, 0, 0, 0, 2, 0);
 }
 HLE_FORCE("_ZN2nn2fs19MountSdCardForDebugEPKc", "fsp-srv; the SD card → host directory DM_SDCARD, the mods' SD card files first", Result, h_fs_MountSdDebug, const char *name) {
     dm_thread_service_request(); return mount_sd(name);
@@ -907,6 +915,28 @@ HLE_FORCE("_ZN2nn2fs11MountSdCardEPKc", "fsp-srv; the SD card → host directory
 // PEANUTS end
 HLE_FORCE("_ZN2nn2fs21MountTemporaryStorageEPKc", "fsp-srv; temporary storage → host directory", Result, h_fs_MountTemp, const char *name) {
     char b[1024]; return mount(name, envdir("DM_TEMP", "run/platform/temp", b, sizeof b), 0);
+}
+// Keep this scratch mount in the same table as Unmount and the file hooks. The SDK's private
+// mount table otherwise retains the name after our Unmount (Paper Mario: The Thousand-Year Door).
+// Each mount is a fresh folder under <temporary storage>_ramdisk, beside the game's temporary storage (not inside it, where the game's temp: mount
+// would list it); a RAM disk does not outlive the process, so the first mount of a run removes the folders a killed run left there
+static const char *ramdisk_root(char *b, size_t n) { char t[1024]; return snprintf(b, n, "%s_ramdisk", envdir("DM_TEMP", "run/platform/temp", t, sizeof t)) < (int)n ? b : NULL; }
+static pthread_once_t g_ramdisk_once = PTHREAD_ONCE_INIT;
+static void ramdisk_clear_stale(void) { char b[1100]; const char *r = ramdisk_root(b, sizeof b); struct stat st; if (r && !lstat(r, &st) && rm_tree(r)) err_res("remove stale scratch disks", r); }
+HLE_FORCE("_ZN2nn2fs12MountRamDiskEPKcPvm", "RAM disk: a fresh writable host scratch directory, removed at unmount", Result, h_fs_MountRamDisk, const char *name, void *buffer, size_t size) {
+    (void)buffer; (void)size;
+    if (!name || !*name || strlen(name) >= sizeof g_mnt[0].name) return RES_FAIL;
+    pthread_once(&g_ramdisk_once, ramdisk_clear_stale);
+    char rootb[1100], path[sizeof g_mnt[0].dir];   // the mount keeps at most this much of it
+    const char *root = ramdisk_root(rootb, sizeof rootb);
+    if (!root) return RES_FAIL;
+    if (mkdir(root, 0755) && errno != EEXIST) return err_res("mkdir scratch root", root);
+    // NOLINTNEXTLINE(clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling): checked length before using the path
+    if (snprintf(path, sizeof path, "%s/ramdisk.XXXXXX", root) >= (int)sizeof path) return RES_FAIL;
+    if (!mkdtemp(path)) return err_res("mkdir scratch disk", path);
+    Result r = mount_rom_ex(name, path, 0, 0, 0, 0, 1);
+    if (r != RES_OK) rmdir(path);
+    return r;
 }
 // Cache storage (Tears of the Kingdom; its first list call opened fsp-srv and aborted in sm::Initialize): storage <index> is the host folder <temporary storage>_cache<index>,
 // created when it is created or mounted. The list reports none (a fresh console), so the game creates its storage at every boot; creating an existing one succeeds
@@ -982,12 +1012,22 @@ HLE_FORCE("_ZN2nn2fs14EnsureSaveDataERKNS_7account3UidE", "fsp-srv; the user's s
 }
 // Another application's save data (Tears of the Kingdom asks by application ID and would mount it read-only): the host keeps only this game's own saves, one per user
 HLE_FORCE("_ZN2nn2fs18IsSaveDataExistingENS_13ApplicationIdERKNS_7account3UidE", "fsp-srv; only this game's own save data exists, a user's once made", int, h_fs_SaveExisting, uint64_t app, const void *uid) {
+    if (!app) app = DM_GAME_PROGRAM_ID;
     int r = app == DM_GAME_PROGRAM_ID && user_save_exists(uid);
     LOG("fs asks whether save data exists: program %016llx → %s", (unsigned long long)app, app != DM_GAME_PROGRAM_ID ? "another program, no" : r ? "this game, yes" : "this game, not for this user yet");
     return r;
 }
-HLE_FORCE("_ZN2nn2fs21MountSaveDataReadOnlyEPKcNS_13ApplicationIdERKNS_7account3UidE", "fsp-srv; another program's save data: none", Result, h_fs_MountSaveRO, const char *name, uint64_t app, const void *uid) {
-    (void)uid; LOG("[RED] fs read-only mount of another program's save data %s: program %016llx, the host has none", name, (unsigned long long)app); return 0x7d402u;   // fs ResultTargetNotFound
+HLE_FORCE("_ZN2nn2fs21MountSaveDataReadOnlyEPKcNS_13ApplicationIdERKNS_7account3UidE", "fsp-srv; mount this program's committed save read-only; another program's: none", Result, h_fs_MountSaveRO, const char *name, uint64_t app, const void *uid) {
+    if (!app) app = DM_GAME_PROGRAM_ID;
+    dm_thread_service_request();
+    if (app != DM_GAME_PROGRAM_ID) {
+        LOG("[RED] fs read-only mount of another program's save data %s: program %016llx, the host has none", name, (unsigned long long)app);
+        return RES_TARGET_NOT_FOUND;
+    }
+    char dd[1024]; struct stat st;
+    user_save_dir(uid, dd, sizeof dd);
+    if (stat(dd, &st) || !S_ISDIR(st.st_mode)) return RES_TARGET_NOT_FOUND;
+    return mount_ex(name, dd, 1, 0, 1);
 }
 HLE_FORCE("_ZN2nn2fs13MountSaveDataEPKcRKNS_7account3UidE", "fsp-srv; save data → the user's host directory (DM_SAVE for the first user)", Result, h_fs_MountSave, const char *name, const void *uid) { dm_thread_service_request();
     dm_thread_save_request();   // PEANUTS: #299
@@ -1175,16 +1215,19 @@ HLE_FORCE("_ZN2nn2fs6CommitEPKcRKNS0_12CommitOptionE", "fsp-srv; same as Commit 
 // SDK 11's old name: CommitSaveData(mount name) is the later Commit (Metroid Dread)
 HLE_FORCE("_ZN2nn2fs14CommitSaveDataEPKc", "fsp-srv; same as Commit (SDK 11's old name)", Result, h_fs_CommitSaveData, const char *name) { return h_fs_Commit(name); }
 // PEANUTS begin: Unmount frees a non-save mount when its mount_refs reaches 0 (detaching any image to g_imgs[] so the mount slot is immediately reusable while open handles stay valid);
-// with more than one user (dm_account_users >= 2), Unmount also frees a save's name (dropping uncommitted writes), while with one user save Unmount stays a no-op
+// with more than one user (dm_account_users >= 2), Unmount also frees a save's name (dropping uncommitted writes), while with one user it keeps the save's entry and
+// only lets its name be mounted again
 HLE_FORCE("_ZN2nn2fs7UnmountEPKc", "fsp-srv; frees a non-save mount (closing its image once open files close); with more than one user, frees a save's name (dropping uncommitted writes)", void, h_fs_Unmount, const char *name) {
     if (!name || !*name) return;
     if (is_save_mount_n(name, strlen(name))) dm_thread_save_request();   // PEANUTS: save mount only (#299)
     PATH_LOCK(); pthread_mutex_lock(&g_lock);
     int multi = dm_account_users() >= 2;
     int detach_si = -1;
+    char scratch_dir[sizeof g_mnt[0].dir] = "";   // copied under the lock: a later mount may take the entry
     for (int i = 0; i < g_nmnt; i++) {
         if (strcmp(g_mnt[i].name, name)) continue;
         if (g_mnt[i].save) {
+            g_mnt[i].held = 0;   // the name can be mounted again
             if (!multi) continue;
             LOG("fs unmount %s (save %s)", name, g_mnt[i].commit[0] ? g_mnt[i].commit : g_mnt[i].dir);
             g_mnt[i].name[0] = 0;
@@ -1194,12 +1237,14 @@ HLE_FORCE("_ZN2nn2fs7UnmountEPKc", "fsp-srv; frees a non-save mount (closing its
             g_mnt[i].name[0] = 0;
             g_mnt[i].overlay[0] = 0;
             g_mnt[i].img = NULL;
+            if (g_mnt[i].scratch) strlcpy(scratch_dir, g_mnt[i].dir, sizeof scratch_dir);
             detach_si = g_mnt[i].img_slot;
             g_mnt[i].img_slot = -1;
         }
     }
     pthread_mutex_unlock(&g_lock);
     if (detach_si >= 0) img_slot_detach(detach_si);
+    if (scratch_dir[0] && rm_tree(scratch_dir)) err_res("remove scratch disk", scratch_dir);
 }
 // PEANUTS end
 
