@@ -586,6 +586,16 @@ def nxFontAssets = tasks.register('nxFontAssets', Sync) {
 android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/nxfonts/assets'))
 tasks.named('preBuild') { dependsOn nxFontAssets }
 
+// PEANUTS: -PnxBundleDriver=<driver zip with meta.json>: the zip goes into the APK's assets/drivers/bundled.zip, which G100Driver.java installs on a Moto G100.
+// Without it the folder stays empty and the APK has no driver, as before.
+def nxBundleDriver = findProperty('nxBundleDriver') ?: ''
+def nxDriverAssets = tasks.register('nxDriverAssets', Sync) {
+    if (nxBundleDriver) from(file(nxBundleDriver)) { rename { 'bundled.zip' } }
+    into layout.buildDirectory.dir('generated/nxdriver/assets/drivers')
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/nxdriver/assets'))
+tasks.named('preBuild') { dependsOn nxDriverAssets }
+
 // The Nintendo extension shared font's stand-in (button icons in game text, e.g. "Press L + R"): dm/tools/make_ext_font.py makes assets/fonts/nintendo_ext.ttf at
 // every build where its inputs changed (no font file in the sources); GameFonts places it beside standard.ttf in DM_FONT_DIR (hle_sdk16.c, shared-font type 5).
 // Its letters come from the bundled Noto Sans above (SIL OFL, so the APK ships no system font's glyphs); -PnxLetterFont=<a .ttf> names another. It needs a python3

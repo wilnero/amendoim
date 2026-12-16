@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Prefs.dropXboxSwap(this);   // PEANUTS: Xbox button label swap removed
+        G100Driver.ensureAsync(this);   // PEANUTS: the G100 build's bundled driver (G100Driver), when the APK has one
         if (saved != null) settingsPage = saved.getBoolean("settings");
         if (saved != null && saved.getString("game_settings") != null)   // a fold or unfold makes the activity again: the game's settings page stays open
             for (Game g : Game.load(this)) if (g.gameDir.equals(saved.getString("game_settings"))) { settingsGame = g; break; }
