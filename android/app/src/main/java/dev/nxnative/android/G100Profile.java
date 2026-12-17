@@ -1,7 +1,8 @@
 package dev.nxnative.android;
-// The Moto G100's per-game settings (assets/g100-perfis.tsv): the driver, console mode, frame rate cap, Use fast cores, CPU boost and host switches measured
-// on that phone (Adreno 650, Android 12). Defaults only: a game's own choice in its Game settings still wins, and the table counts only on that phone
-// (Build.DEVICE "nio"), so other phones keep the launcher's own defaults. Hooks: GpuDriver.selected, ScreenMode.mode, Prefs.recCap, Prefs.pinThreads,
+// The per-game settings measured on the Moto G100 (assets/g100-perfis.tsv): the driver, console mode, frame rate cap, Use fast cores, CPU boost and host switches
+// measured on that phone (Snapdragon 870, Adreno 650, Android 12). Defaults only: a game's own choice in its Game settings still wins. The table counts on any phone
+// whose SoC carries the Adreno 650 (here: the Snapdragon 865, 865+ and 870, Qualcomm's SM8250 family, platform "kona"), so other phones keep the launcher's own
+// defaults and upstream's behaviour (GameActivity.settingsEnv, PerfHint, G100Driver). Hooks: GpuDriver.selected, ScreenMode.mode, Prefs.recCap, Prefs.pinThreads,
 // Prefs.cpuBoost, GameActivity (the environment), GameSettings (the row that says the profile is in use).
 
 import android.content.Context;
@@ -20,10 +21,44 @@ import java.util.Map;
 final class G100Profile {
     private G100Profile() {}
 
-    static final String DEVICE = "nio";   // Moto G100 (moto g(100))
+    /** Qualcomm's SoC models with the Adreno 650: Snapdragon 865 (SM8250), 865+ (SM8250-AB) and 870 (SM8250-AC, the Moto G100's) */
+    static final String[] SOCS = {"SM8250", "SM8250-AB", "SM8250-AC"};
+    static final String PLATFORM = "kona";   // ro.board.platform of the same family
     private static Map<String, Map<String, String>> table;
+    private static Boolean here;
+    private static String why = "";
 
-    static boolean here() { return DEVICE.equals(Build.DEVICE); }
+    /** Whether this phone's GPU is the Adreno 650 the profiles were measured on (by its SoC; known at once, without a GL or Vulkan context) */
+    static synchronized boolean here() {
+        if (here == null) {
+            String soc = Build.VERSION.SDK_INT >= 31 ? Build.SOC_MODEL : "";
+            String plat = sysprop("ro.board.platform");
+            boolean socHit = false;
+            if (soc != null) for (String m : SOCS) if (m.equalsIgnoreCase(soc.trim())) socHit = true;
+            boolean platHit = PLATFORM.equalsIgnoreCase(plat) || PLATFORM.equalsIgnoreCase(Build.BOARD) || PLATFORM.equalsIgnoreCase(Build.HARDWARE);
+            here = socHit || platHit;
+            why = "SoC " + soc + ", platform " + plat + (here ? ": Adreno 650" : ": not an Adreno 650");
+            android.util.Log.i("peanuts", "Adreno 650 profiles: " + why);
+        }
+        return here;
+    }
+    /** What here() went by, for the log */
+    static String why() { here(); return why; }
+
+    private static String sysprop(String key) {
+        try {
+            Object v = Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, key);
+            if (v instanceof String && !((String) v).isEmpty()) return (String) v;
+        } catch (Throwable ignored) {}
+        try {
+            Process pr = new ProcessBuilder("getprop", key).redirectErrorStream(true).start();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(pr.getInputStream(), StandardCharsets.UTF_8))) {
+                String l = r.readLine();
+                return l == null ? "" : l.trim();
+            } finally { pr.destroy(); }
+        } catch (Throwable ignored) {}
+        return "";
+    }
 
     private static synchronized Map<String, Map<String, String>> table(Context c) {
         if (table != null) return table;
@@ -42,14 +77,14 @@ final class G100Profile {
                     t.put(f[0].toUpperCase(java.util.Locale.ROOT), row);
                 }
             } catch (Exception e) {
-                android.util.Log.w("peanuts", "G100 profiles: not read: " + e);
+                android.util.Log.w("peanuts", "Adreno 650 profiles: not read: " + e);
             }
         }
         table = t;
         return t;
     }
 
-    /** The game's row, empty when there is none or this is not a G100 */
+    /** The game's row, empty when there is none or this phone has no Adreno 650 */
     static Map<String, String> row(Context c, String titleId) {
         if (titleId == null) return Collections.emptyMap();
         Map<String, String> r = table(c).get(titleId.toUpperCase(java.util.Locale.ROOT));

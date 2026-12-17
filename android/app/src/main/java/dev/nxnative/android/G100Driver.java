@@ -1,7 +1,7 @@
 package dev.nxnative.android;
 
 // The Moto G100 build's bundled GPU driver (assets/drivers/bundled.zip, put there by build.gradle only with -PnxBundleDriver=<zip>): installed into
-// gpu_drivers/ at the launcher's start on a G100 (G100Profile.here) when this APK's zip was not installed yet or its folder is gone, and picked as the app
+// gpu_drivers/ at the launcher's start on a phone with the Adreno 650 (G100Profile.here: Snapdragon 865/865+/870) when this APK's zip was not installed yet or its folder is gone, and picked as the app
 // default when none is picked. A driver of the same name installed by hand stays until an APK with a different zip, or until it is removed.
 
 import android.content.Context;
