@@ -15,7 +15,7 @@
 </div>
 
 > [!NOTE]
-> **Amendoim** is an independent fork of [Peanuts Native](https://github.com/igawa6/peanuts-native) by igawa6, davdxpx and the Peanuts Native contributors, tuned for the **Snapdragon 870 / Adreno 650 on Android 12** (built and measured on a Moto G100). It is not affiliated with Peanuts Native or Nintendo. Releases are on [this repository's releases page](https://github.com/wilnero/amendoim/releases); bugs found in Amendoim belong here, not upstream.
+> **Amendoim** is an independent fork of [Peanuts Native](https://github.com/igawa6/peanuts-native) by igawa6, davdxpx and the Peanuts Native contributors, tuned for the **Adreno 650 (Snapdragon 865, 865+ and 870) on Android 12** (built and measured on a Moto G100), and in **Brazilian Portuguese** as well as English. On any other phone it runs as Peanuts Native does. It is not affiliated with Peanuts Native or Nintendo. Releases are on [this repository's releases page](https://github.com/wilnero/amendoim/releases); bugs found in Amendoim belong here, not upstream.
 
 ## About Amendoim
 
@@ -23,6 +23,10 @@ Amendoim is Peanuts Native 0.2.2.1 with the changes below. Everything was measur
 
 ### What changed
 
+- **The Adreno 650 tuning turns itself on:** the app reads the chip (`Build.SOC_MODEL` SM8250, SM8250-AB or SM8250-AC, or the `kona` platform: Snapdragon 865, 865+ and 870). On those phones it uses the profiles, the bundled driver, the performance notice and the snapshot and encoder defaults below. On any other phone a game starts with Peanuts Native's own values (`DM_VK_FB_SNAP=0`, `DM_VK_ENC_SPIN=200`), with no profiles and no notice. Each game's log says which one ran (its `[g100]` line).
+- **Português (Brasil):** the whole launcher in Brazilian Portuguese. It follows the phone's language, or Settings › App › Look › App language (Phone's language, English, Português (Brasil)); a change restarts the app. Games keep their own language.
+  - The translation is a layer over the English screens, not string resources, so upstream's files stay as they are and its updates merge cleanly: `dev.peanuts.i18n.Tr` with the dictionary [`assets/i18n/pt-BR.tsv`](android/app/src/main/assets/i18n/pt-BR.tsv) (English, a tab, Portuguese; `{0}` stands for a part that changes). The code keeps reading the English text, and a game's name is never translated.
+  - A text the dictionary does not have yet shows in English. After a merge, `python peanuts/scripts/i18n_extract.py --missing android/app/src/main/assets/i18n/pt-BR.tsv` lists the new ones. Android's notifications and the logs stay in English.
 - **Android 12:** games start with a custom driver whose device is Vulkan 1.3, although Android 12's loader reports 1.1.
 - **Attachment snapshots (`DM_VK_FB_SNAP`, on by default):** a draw that samples a colour target of its own render pass reads a copy taken at the start of the pass. The feedback loop is no longer announced to the driver, so Turnip keeps the pass in tile memory.
   - `DM_VK_FB_SNAP_STALE=1` reuses the copy through draws that read and write it, and still respects the game's barriers. It is set for Breath of the Wild and Tears of the Kingdom.
@@ -32,8 +36,8 @@ Amendoim is Peanuts Native 0.2.2.1 with the changes below. Everything was measur
   - a submission goes to the queue in up to 64 parts instead of 32.
 - **CPU boost (Qualcomm), per game:** keeps the fastest cores at their top clock through Qualcomm's perf HAL, on phones without ADPF hint sessions. Before Android 13, *Use fast cores* and *CPU boost* are on by default.
 - **Performance notice:** when a game stays below its frame rate for 20 s, a banner says why. Where the GPU holds it back in Docked mode, it offers **Switch to Handheld** at once.
-- **Moto G100 profiles** (`android/app/src/main/assets/g100-perfis.tsv`, read only on that phone): the driver, console mode, frame rate cap, fast cores, boost and environment keys measured for each game. What you choose in a game's settings always wins.
-- **Turnip G100 driver:** a Turnip build (Mesa 27.0-devel `a2ca0acb`, with one change for this translator: fragment outputs with no attachment are dropped), distributed in binary form only. Depending on the release it is either bundled in the APK, which installs it on the Moto G100 at the first start, or attached to the release as a zip that you install with GPU driver › Install…. Its licence notices (MIT, BSD-3-Clause, BSD-2-Clause) are in [`turnip-g100-NOTICE.txt`](android/app/src/main/assets/licenses/turnip-g100-NOTICE.txt), inside the driver zip and on the release page.
+- **Adreno 650 profiles** (`android/app/src/main/assets/g100-perfis.tsv`, read on any Adreno 650): the driver, console mode, frame rate cap, fast cores, boost and environment keys measured for each game. What you choose in a game's settings always wins.
+- **Turnip G100 driver:** a Turnip build (Mesa 27.0-devel `a2ca0acb`, with one change for this translator: fragment outputs with no attachment are dropped), distributed in binary form only. The release APK bundles it and installs it at the first start on an Adreno 650 phone, as the default when no driver is chosen; elsewhere it is left out. Its licence notices (MIT, BSD-3-Clause, BSD-2-Clause) are in [`turnip-g100-NOTICE.txt`](android/app/src/main/assets/licenses/turnip-g100-NOTICE.txt), in the app (About › Licenses) and on the release page.
 - **Build options:** `-PnxHostOpt="-O2 -mcpu=cortex-a77"`, `-PnxHostLto=true` and `-PnxBundleDriver=<driver zip>`.
 
 ### Measured on the Moto G100
@@ -378,7 +382,7 @@ What Peanuts Native has beyond running a game, and who made it. Everyone's work 
   recommended; the app can download one.
 - Android 12 (experimental): the app installs and opens, and the library, settings, imports and saves work. Games need
   a GPU driver with Vulkan 1.3, which the phone's own driver on Android 12 seldom is: pick a Turnip driver in Settings ›
-  GPU driver. Tested on a Moto G100 (Snapdragon 870) with Mainline Turnip v32 and TurnipZ: see [About this fork](#about-this-fork). <!-- PEANUTS: Android 12 support -->
+  GPU driver. On an Adreno 650 (Snapdragon 865, 865+ and 870) Amendoim installs its own Turnip build at the first start: see [About Amendoim](#about-amendoim). <!-- PEANUTS: Android 12 support -->
 - Free storage for the game and its build. Plan for the size of the game plus a few GB.
 - Your own `prod.keys`, your own firmware dump (a folder or a `.zip`) and your own game dump (NSP, XCI, either compressed
   as NSZ or XCZ, or a dump folder), with its update. <!-- PEANUTS: .nsz and .xcz (issue #149) -->
