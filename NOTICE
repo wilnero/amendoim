@@ -39,3 +39,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+===============================================================================
+Amendoim
+===============================================================================
+
+Amendoim is a modified version of Peanuts Native (December 2026), by wilnero,
+licensed GPL-3.0-or-later like the work it modifies (see COPYING). README.md,
+"About Amendoim", lists the changes.
+
+The Turnip driver an Amendoim APK may carry (assets/drivers/bundled.zip) is
+distributed in binary form under its own licenses (MIT, BSD-3-Clause and
+BSD-2-Clause), reproduced in full in
+android/app/src/main/assets/licenses/turnip-g100-NOTICE.txt.

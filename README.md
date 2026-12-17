@@ -7,7 +7,7 @@
 <p align="center">
   <img alt="status" src="https://img.shields.io/badge/release-0.2.2.1-brightgreen"> <!-- PEANUTS -->
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
-  <img alt="platform" src="https://img.shields.io/badge/platform-Android%2012%2B-green"> <!-- fork: Android 12 -->
+  <img alt="platform" src="https://img.shields.io/badge/platform-Android%2012%2B-green"> <!-- Amendoim: Android 12 -->
 </p>
 
 <div align="center">
@@ -15,39 +15,54 @@
 </div>
 
 > [!NOTE]
-> Peanuts Native is in development. The current release is on the [releases page](https://github.com/igawa6/peanuts-native/releases). It is not affiliated with Nintendo.
+> **Amendoim** is an independent fork of [Peanuts Native](https://github.com/igawa6/peanuts-native) by igawa6, davdxpx and the Peanuts Native contributors, tuned for the **Snapdragon 870 / Adreno 650 on Android 12** (built and measured on a Moto G100). It is not affiliated with Peanuts Native or Nintendo. Releases are on [this repository's releases page](https://github.com/wilnero/amendoim/releases); bugs found in Amendoim belong here, not upstream.
 
-## About this fork
+## About Amendoim
 
-**peanuts-native-adreno650** is a fork of [igawa6/peanuts-native](https://github.com/igawa6/peanuts-native) that runs on **Android 12** and is tuned for phones with an **Adreno 650** GPU (Snapdragon 865 / 870). Everything was built and measured on a **Moto G100** (Android 12, Snapdragon 870, 12 GB) with Mainline Turnip v32 and TurnipZ 0.5.0 as custom drivers. The work is on the `android12-games` branch, on top of upstream's 0.1.11.
+Amendoim is Peanuts Native 0.2.2.1 with the changes below. Everything was measured on a **Moto G100** (Snapdragon 870, Adreno 650, 12 GB, Android 12).
 
 ### What changed
 
-- **Android 12:** games start with a custom driver whose device is Vulkan 1.3, although Android 12's loader reports 1.1. Upstream refused anything below 1.3.
-- **Attachment snapshots (`DM_VK_FB_SNAP`, on by default):** a draw that samples a colour target of its own render pass reads a copy taken at the pass begin. The feedback loop is no longer announced to the driver, so Turnip keeps the pass in tile memory. This applies to every game, and it is the change behind Breath of the Wild's gain.
+- **Android 12:** games start with a custom driver whose device is Vulkan 1.3, although Android 12's loader reports 1.1.
+- **Attachment snapshots (`DM_VK_FB_SNAP`, on by default):** a draw that samples a colour target of its own render pass reads a copy taken at the start of the pass. The feedback loop is no longer announced to the driver, so Turnip keeps the pass in tile memory.
+  - `DM_VK_FB_SNAP_STALE=1` reuses the copy through draws that read and write it, and still respects the game's barriers. It is set for Breath of the Wild and Tears of the Kingdom.
 - **Less CPU in the replay:**
-  - The encoder reads the CPU's timer (on this phone `clock_gettime` went into the kernel).
-  - The encoder no longer spins while it waits (`DM_VK_ENC_SPIN` 0).
-  - The mesh look-ahead waits for a game that uses mesh draws.
-  - The binding log probes a bounded table.
-- **CPU boost (Qualcomm), per game:** keeps the fastest core at its top clock through Qualcomm's perf HAL, on phones without ADPF hint sessions (the G100 has none). Off by default; it needs Use fast cores.
-- **Performance notice:** when a game stays below its frame rate for 20 s, a banner says why. Where the GPU holds it back in Docked mode, the banner offers **Switch to Handheld** at once. On a driver without `VK_EXT_map_memory_placed`, it suggests another driver.
-- **Build options:** `-PnxHostOpt="-O2 -mcpu=cortex-a77"` and `-PnxHostLto=true` (empty by default, as upstream).
+  - the encoder reads the CPU timer instead of `clock_gettime`, and no longer spins while it waits;
+  - the mesh look-ahead waits until the game has made a mesh draw;
+  - a submission goes to the queue in up to 64 parts instead of 32.
+- **CPU boost (Qualcomm), per game:** keeps the fastest cores at their top clock through Qualcomm's perf HAL, on phones without ADPF hint sessions. Before Android 13, *Use fast cores* and *CPU boost* are on by default.
+- **Performance notice:** when a game stays below its frame rate for 20 s, a banner says why. Where the GPU holds it back in Docked mode, it offers **Switch to Handheld** at once.
+- **Moto G100 profiles** (`android/app/src/main/assets/g100-perfis.tsv`, read only on that phone): the driver, console mode, frame rate cap, fast cores, boost and environment keys measured for each game. What you choose in a game's settings always wins.
+- **Turnip G100 driver:** a Turnip build (Mesa 27.0-devel `a2ca0acb`, with one change for this translator: fragment outputs with no attachment are dropped), distributed in binary form only. Depending on the release it is either bundled in the APK, which installs it on the Moto G100 at the first start, or attached to the release as a zip that you install with GPU driver › Install…. Its licence notices (MIT, BSD-3-Clause, BSD-2-Clause) are in [`turnip-g100-NOTICE.txt`](android/app/src/main/assets/licenses/turnip-g100-NOTICE.txt), inside the driver zip and on the release page.
+- **Build options:** `-PnxHostOpt="-O2 -mcpu=cortex-a77"`, `-PnxHostLto=true` and `-PnxBundleDriver=<driver zip>`.
 
 ### Measured on the Moto G100
 
-| Game | Before | After | What did it |
-|---|---|---|---|
-| Breath of the Wild 1.9.0, field (trees and rock) | 23–27 fps, GPU 35.5 ms a frame | **30 fps** (its cap), GPU 22–24 ms | attachment snapshots |
-| Breath of the Wild, the encoder thread | 18.7 ms of CPU a frame | **13.5 ms**, same frame rate | no spin while waiting |
-| Super Mario Odyssey 1.4.1, Cap Kingdom | 40 fps (Docked, Turnip v32) | **59.5–59.9 fps** | Handheld mode and TurnipZ (settings) |
-| Tears of the Kingdom 1.4.3 | 26 fps (Docked) | **30 fps steady** (cap 30) | Handheld mode (setting) |
-| Metroid Dread, Hollow Knight, Silksong, Super Mario 3D World + Bowser's Fury | | **60 fps** | Android 12 support |
+| Game | Result | What did it |
+|---|---|---|
+| Breath of the Wild 1.9.0 (Handheld, field with trees) | **30 fps** (its cap) with the phone cool, GPU 22–25 ms a frame (was 23–27 fps, GPU 35.5 ms) | attachment snapshots and STALE |
+| Tears of the Kingdom 1.4.3 (Handheld) | **30 fps** in most places, ~20 fps looking at the clouds from the sky islands | snapshots, 64 queue parts, Handheld |
+| Super Mario Odyssey 1.4.1 (Handheld) | **59.8 fps**, GPU 11.7 ms | Handheld, driver |
+| Super Mario 3D World + Bowser's Fury, Metroid Dread, Metroid Prime Remastered, Hollow Knight, Silksong, Hades II | **60 fps** | Android 12, fast cores and boost |
+| Animal Crossing: New Horizons 3.0.3 (60 fps variant) | 49–50 fps on the island with the phone cool, 33–43 when hot (limited by the game's own CPU threads) | driver v32, Handheld |
+| DRAGON BALL Sparking! ZERO 2.0.76 (Handheld) | 49–57 fps | Handheld, driver v32 |
 
-Notes:
-- The Odyssey and Tears of the Kingdom rows are settings, not code: Handheld mode renders at 1280x720 in place of 1600x900. The performance notice now offers that switch when the GPU is what holds a game back.
-- Breath of the Wild runs best on Turnip v32, because TurnipZ 0.5.0 lacks `VK_EXT_map_memory_placed` and that costs the replay about 10 ms a frame there. Odyssey runs best on TurnipZ.
-- After these changes, Breath of the Wild's GPU time on this phone goes almost entirely to the game's own draws (84%): its translated shaders compile lean (no spills, high occupancy), and barriers cost about 0.1 ms a frame.
+Known limits: after about 5 minutes of play the Moto G100 lowers its CPU clocks (the prime core from 3187 to 1075 MHz) without telling apps, and the heaviest scenes drop to 22–28 fps. That is the phone's thermal table, not the app. Some profiles name the **Mainline Turnip v32** driver, which is not bundled: install it from GPU driver › Install… › Download…, or the game falls back to the bundled one.
+
+### Building
+
+As upstream (see [Contributing](#contributing)), with the native stage made by `android/ondevice/build.sh <work dir> all`, then in `android/app`:
+
+```
+./gradlew apk -PnxPackStage=<work dir>/stage -PnxApp=peanuts -PnxAppId=peanuts020 -PnxLabel="Amendoim" \
+  "-PnxHostOpt=-O2 -mcpu=cortex-a77" [-PnxBundleDriver=<turnip zip>]
+```
+
+The app id stays `dev.nxnative.android.peanuts020`, so a release installs over an earlier one and keeps your saves. The driver's source is not part of this repository: `-PnxBundleDriver` takes any adrenotools driver zip (with `meta.json`), and an APK built without it carries no driver.
+
+### License
+
+Like Peanuts Native, Amendoim is **GPL-3.0-or-later** as a whole ([COPYING](COPYING), [NOTICE](NOTICE)). The MIT files it inherited from nxnative and others keep their MIT notice ([LICENSE](LICENSE)), and the bundled components keep theirs ([android/NOTICE.md](android/NOTICE.md), [dm/third_party/README.md](dm/third_party/README.md)). The bundled Turnip driver is Mesa's (MIT, with BSD-licensed SoftFloat and xxHash). Animal Crossing's 60 fps choice is CC BY-NC 4.0, so Amendoim is free and never sold.
 
 ## Contents <!-- PEANUTS -->
 

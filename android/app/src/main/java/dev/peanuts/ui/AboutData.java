@@ -12,6 +12,7 @@ final class AboutData {
     static final String SITE = "https://peanuts-native.dev";   // the website
     static final String MIRROR = "https://git.peanuts-native.dev/igawa6/peanuts-native";   // the project's own Forgejo, kept if GitHub is unavailable
     static final String CONTRIBUTORS = REPO + "/graphs/contributors";
+    static final String AMENDOIM = "https://github.com/wilnero/amendoim";   // Amendoim: this fork
 
     /** The makers: name, project, page */
     static final String[][] MADE_BY = {
@@ -25,6 +26,7 @@ final class AboutData {
 
     /** Built on: name, what it is, its license, its page */
     static final String[][] BUILT_ON = {
+            {"Peanuts Native", "igawa6 and its contributors (Amendoim is a fork of it)", "GPL-3.0-or-later", REPO},   // Amendoim
             {"Banana Native", "moceure", "GPL-3.0-or-later", "https://git.eden-emu.dev/moceure/BananaNative"},
             {"nxnative", "seedds", "MIT", "https://github.com/seedds/nxnative"},
             {"Eden Duo", "The companions' runtime", "Its notice", "https://github.com/igawa6/eden-duo"},
@@ -43,6 +45,7 @@ final class AboutData {
             {"vee", "The Miis' colours and face layout", "MIT", "https://github.com/j0lol/vee"},
             {"bcdec", "Unpacks the Mii parts' textures", "MIT", "https://github.com/iOrange/bcdec"},
             {"AmiiboAPI", "Every amiibo's name, use and picture", "MIT", "https://github.com/N3evin/AmiiboAPI"},
+            {"Turnip G100 driver", "Mesa's Vulkan driver, bundled for the Moto G100", "MIT, BSD", AMENDOIM + "/blob/main/android/app/src/main/assets/licenses/turnip-g100-NOTICE.txt"},   // Amendoim
             {"ACNH 60 FPS + SpeedFix", "tmouh's 60 fps for Animal Crossing", "CC BY-NC 4.0", "https://github.com/tmouh/acnh-60fps"},
     };
 }
