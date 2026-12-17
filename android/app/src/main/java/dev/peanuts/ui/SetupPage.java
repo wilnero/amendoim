@@ -432,7 +432,7 @@ final class SetupPage {
 
     private static String question(Activity a, Step s) {
         switch (s) {
-            case WELCOME: return "Peanuts Native";
+            case WELCOME: return "Amendoim";
             case ACCESS: return "Allow file access";
             case KEYS: return "Add your keys";
             case FIRMWARE: return "Add your firmware";
