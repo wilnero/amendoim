@@ -85,6 +85,7 @@ public final class SettingsHelp {
         // App
         put(m, "Home view", "How Home shows your games: Grid, Row, Compact, Carousel or Covers. The View button on Home switches it too; hold it to choose.", "Grid");
         put(m, "Haptics", "The app's touch feedback. System follows Android's setting, Off turns the app's own feedback off.", "System");
+        put(m, "App language", "The language of the app's own screens: the phone's, English or Portuguese (Brazil). Games keep their own language, and changing it restarts the app.", "Phone's language");
         put(m, "Theme", "How the app looks: its background and its colours, on both screens. Games never change.", "Classic");
         put(m, "Motion", "The app's animations and the moving backgrounds. System follows Android's setting, Reduced keeps fades and progress only.", "System");
         put(m, "Sounds", "Soft sounds for each step, choice and Play, in the app and in the in-game menus. Silent when Android's touch sounds are off or the phone is on silent.", "Off");

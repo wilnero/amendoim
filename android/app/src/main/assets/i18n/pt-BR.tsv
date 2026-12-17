@@ -5158,3 +5158,4 @@ zip entry escapes the package: {0}	uma entrada do zip escapa do pacote: {0}
 {0}{1}{2} at {3},{4}	{0}{1}{2} em {3},{4}
 {0}{1}{2}Switching to or from Game owned applies on the next start.	{0}{1}{2}Trocar para ou de "Do jogo" vale na próxima abertura.
 ▲{0}° peak	▲{0}° de pico
+The language of the app's own screens: the phone's, English or Portuguese (Brazil). Games keep their own language, and changing it restarts the app.	O idioma das telas do próprio app: o do celular, inglês ou português (Brasil). Os jogos mantêm o idioma deles, e trocar reinicia o app.

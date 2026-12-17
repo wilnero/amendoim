@@ -565,7 +565,7 @@ class Parts(unittest.TestCase):
                     bad.append('%s:%d' % (f.relative_to(APP), n))
         self.assertEqual(bad, [])
         toasts = self.src('Toasts.java')
-        self.assertIn('if (a == null || a.isFinishing() || a.isDestroyed() || !ThemeParts.glassNotes(a)) { Toast.makeText(c, text, duration).show(); return; }', toasts)
+        self.assertIn('if (a == null || a.isFinishing() || a.isDestroyed() || !ThemeParts.glassNotes(a)) { dev.peanuts.i18n.Tr.makeText(c, text, duration).show(); return; }', toasts)   # Android's Toast, its text translated (Tr)
         self.assertIn('w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);', toasts)
         self.assertIn('lp.windowAnimations = style(a, Motion.on() ? "PeanutsNote" : "PeanutsNoteReduced");', toasts)
 

@@ -93,7 +93,7 @@ public final class Settings {
                         + (drivers == null || drivers.isEmpty() ? ". No driver is installed." : ". Installed: " + String.join(", ", drivers) + "."));
             }
             case "fast_cores": {   // per game: Prefs.pinThreads(c, id, on), default = the main screen's; every game: Prefs.pinThreadsDefault, default = on before Android 13 (Prefs.NO_ADPF)
-                if (dflt) return perGame ? new Change(k, true, null, "next_start") : new Change(k, false, android.os.Build.VERSION.SDK_INT < 33, "next_start");
+                if (dflt) return perGame ? new Change(k, true, null, "next_start") : new Change(k, false, beforeAndroid13(), "next_start");
                 Boolean b = onOff(v);
                 if (b == null) throw bad(k, "on, off or default", v);
                 return new Change(k, perGame, b, "next_start");
@@ -134,6 +134,11 @@ public final class Settings {
         if (v.equals("on") || v.equals("true") || v.equals("1")) return true;
         if (v.equals("off") || v.equals("false") || v.equals("0")) return false;
         return null;
+    }
+
+    /** Prefs.NO_ADPF without android.os.Build, which the control classes do not use (peanuts/tests/test_ctl.py compiles them with javac alone): false off Android */
+    private static boolean beforeAndroid13() {
+        try { return Class.forName("android.os.Build$VERSION").getField("SDK_INT").getInt(null) < 33; } catch (ReflectiveOperationException | LinkageError e) { return false; }
     }
 
     private static Request.Bad bad(String key, String allowed, String got) { return new Request.Bad("bad_value", key + " is " + allowed + ", not " + got); }

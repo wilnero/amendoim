@@ -394,7 +394,7 @@ class CtlTest(unittest.TestCase):
         self.assertEqual(self.set('fast_cores', 'on', own=True), 'ok fast_cores true true next_start')
         self.assertEqual(self.set('fast_cores', 'off'), 'ok fast_cores false false next_start')
         self.assertEqual(self.set('fast_cores', 'default', own=True), 'ok fast_cores true null next_start')
-        self.assertEqual(self.set('fast_cores', 'default'), 'ok fast_cores false false next_start')   # the main screen's default is off
+        self.assertEqual(self.set('fast_cores', 'default'), 'ok fast_cores false false next_start')   # the main screen's default: on before Android 13, so off on the JVM (no android.os.Build)
         self.assertEqual(self.set('fast_cores', 'max'), 'bad bad_value')
         self.assertEqual(self.set('hold60', 'on', own=True), 'ok hold60 true true next_start')
         self.assertEqual(self.set('hold60', 'default', own=True), 'ok hold60 true null next_start')

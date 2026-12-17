@@ -51,6 +51,7 @@ public final class Tr {
     public static final String[] NAMES = {"Phone's language", "English", "Português (Brasil)"};
     private static final String FILE = "amendoim_language", KEY = "app_language";
     private static final String DICT = "i18n/pt-BR.tsv";
+    private static final String MID_SEP = " " + (char) 0xB7 + " ";   // where a shown text joins parts (PUi.joined draws a bar; upstream's screens may still write the dot): split there to translate each part
 
     private static volatile boolean on;
     private static Map<String, String> exact = new HashMap<>();
@@ -193,8 +194,8 @@ public final class Tr {
     }
 
     /** Toast.makeText with the text translated (the system draws a text toast itself, past the screens' walk) */
-    public static Toast makeText(Context c, CharSequence s, int duration) { return Toast.makeText(c, t(s), duration); }
-    public static Toast makeText(Context c, int res, int duration) { return Toast.makeText(c, t(c.getText(res)), duration); }
+    public static Toast makeText(Context c, CharSequence s, int duration) { return android.widget.Toast.makeText(c, t(s), duration); }   // the system toast itself, as Toasts' own fallback: a screen calls Toasts.makeText
+    public static Toast makeText(Context c, int res, int duration) { return android.widget.Toast.makeText(c, t(c.getText(res)), duration); }
 
     /** The translation, or null when there is none */
     private static String tr(String s, int depth) {
@@ -234,7 +235,7 @@ public final class Tr {
         r = tpl(s, depth);
         if (r != null) return r;
         r = parts(s, "\n", depth);
-        if (r == null) r = parts(s, " · ", depth);
+        if (r == null) r = parts(s, MID_SEP, depth);
         if (r == null) r = parts(s, " — ", depth);
         if (r == null) r = sentences(s, depth);
         return r;
