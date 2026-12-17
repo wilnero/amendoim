@@ -3988,7 +3988,9 @@ def scan_blob(d, label, out, depth=0, left=None):
         return
     if d[:4] == b'NARC':   # Camelot's containers (cra.py): each member packed by its first byte, so its size says nothing about the budget above
         import cra
-        for i, m in enumerate(cra.narc_members(d, label)): scan_blob(cra.undo(m), f'{label}/{i}', out, depth + 1)
+        try: members = [cra.undo(m) for m in cra.narc_members(d, label)]
+        except Exception as e: red(f'{label}: a NARC that cannot be read ({type(e).__name__}: {e})')   # cra.Error, a cut table (struct.error) or a member lz4 / zstd / the LZ cannot unpack: a damaged file, declared (dm/tools/fuzz)
+        for i, m in enumerate(members): scan_blob(m, f'{label}/{i}', out, depth + 1)
         return
     if d[:4] == b'BAHS': out.extend(bahs_shaders(d, label)); return
     if d[:4] == b'NDSR': out.extend(ndsr_shaders(d, label)); return
