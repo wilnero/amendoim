@@ -986,7 +986,7 @@ final class TouchControls extends View {
         if (closed == null)   // in the editor: a button of your own, in the middle, pressing what you pick
             b.setNegativeButton("Add a button", (d, w) -> pressesDialog("Add a button", null, got -> {
                 editor.begin();
-                if (editor.add(got, 0.5f, 0.5f) < 0) { editor.undo(); android.widget.Toast.makeText(getContext(), "A screen takes at most " + ControlsDoc.HOST_MAX + " buttons, sticks and D-pads", android.widget.Toast.LENGTH_LONG).show(); return; }
+                if (editor.add(got, 0.5f, 0.5f) < 0) { editor.undo(); dev.peanuts.i18n.Tr.makeText(getContext(), "A screen takes at most " + ControlsDoc.HOST_MAX + " buttons, sticks and D-pads", android.widget.Toast.LENGTH_LONG).show(); return; }
                 relayout(); saveEdits();
                 note("on-screen controls: a button of your own pressing " + got);
             }));

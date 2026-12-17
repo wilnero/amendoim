@@ -595,7 +595,7 @@ public final class InGamePanel {
     private static void shareLog(Activity a, String id, String name) {
         dev.peanuts.ui.BuildLogUi.shareLog(a, id, name, null, () -> {
             File log = newestRun(a, id);
-            if (log == null) { android.widget.Toast.makeText(a, "No log of this game yet.", android.widget.Toast.LENGTH_LONG).show(); return; }
+            if (log == null) { dev.peanuts.i18n.Tr.makeText(a, "No log of this game yet.", android.widget.Toast.LENGTH_LONG).show(); return; }
             Uri uri = LogProvider.uri(log);
             Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, "nxnative log " + log.getName());
             send.setClipData(ClipData.newRawUri(log.getName(), uri));

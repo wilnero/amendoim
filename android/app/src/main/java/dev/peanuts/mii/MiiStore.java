@@ -38,7 +38,7 @@ public final class MiiStore {
         f("gender", 40, "Gender", 0, 1, "Profile");
         f("favorite_color", 39, "Favourite colour", 0, 11, "Profile");
         f("height", 41, "Height", 0, 127, "Profile");
-        f("build", 42, "Build", 0, 127, "Profile");
+        f("build", 42, "Body build", 0, 127, "Profile");
         f("faceline_type", 45, "Face shape", 0, 11, "Face");
         f("faceline_color", 46, "Skin colour", 0, 9, "Face");
         f("faceline_wrinkle", 47, "Wrinkles", 0, 11, "Face");

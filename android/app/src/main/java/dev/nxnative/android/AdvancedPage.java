@@ -1,6 +1,7 @@
 package dev.nxnative.android;
 
 import android.content.Context;
+import dev.peanuts.i18n.Tr;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -255,7 +256,7 @@ final class AdvancedPage {
             String v = t.getText().toString().trim();
             if (v.isEmpty()) AdvancedSettings.set(a, r.name, titleId, null);
             else if (r.accepts(v)) AdvancedSettings.set(a, r.name, titleId, v);
-            else android.widget.Toast.makeText(a, "Not a value this row takes", android.widget.Toast.LENGTH_SHORT).show();
+            else Tr.makeText(a, "Not a value this row takes", android.widget.Toast.LENGTH_SHORT).show();
             after.run();
         }).setNeutralButton("Auto", (x, w) -> { AdvancedSettings.set(a, r.name, titleId, null); after.run(); }).setNegativeButton("Cancel", null).show();
     }

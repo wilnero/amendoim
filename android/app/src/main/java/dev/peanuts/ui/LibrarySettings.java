@@ -37,7 +37,7 @@ public final class LibrarySettings {
     public static final int REQ_MOD_FOLDER = 69, REQ_MOD_ZIP = 70;
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static String fontsState;   // "Reading the firmware…" and what came of it, while the rows show
-    private static PUi.Setting keysRow, fontsRow, directNspRow, companionsRow, themeRow, hapticsRow, motionRow, soundsRow, swapRow, tvRow, tvCompanionRow, besideRow, bottomRow, gamesRow, smoothRow, mixAudioRow, devRow, homeViewRow, rescanRow;
+    private static PUi.Setting keysRow, fontsRow, directNspRow, companionsRow, themeRow, languageRow, hapticsRow, motionRow, soundsRow, swapRow, tvRow, tvCompanionRow, besideRow, bottomRow, gamesRow, smoothRow, mixAudioRow, devRow, homeViewRow, rescanRow;
     private static Activity rowsOf;
     private static boolean rescanAsked;   // Rescan was tapped: its row says what the scan found
 
@@ -86,6 +86,9 @@ public final class LibrarySettings {
         // Theme: the Theme page (dev.peanuts.ui.ThemePage), the chosen theme's name as the value
         themeRow = new PUi.Setting(a, "🎨", "Theme", Haptics.on(Haptics.Word.TICK, v -> ThemePage.open(a))).chevron(a);
         card.addView(themeRow.view);
+        // AMENDOIM: App language: the phone's, English or Portuguese (Brazil) (dev.peanuts.i18n.Tr); a change restarts the app in that language
+        languageRow = new PUi.Setting(a, "🌐", "App language", Haptics.on(Haptics.Word.TICK, v -> chooseLanguage(a))).chevron(a);
+        card.addView(languageRow.view);
         // Haptics and Motion: each row is its own switch between two values, System (the default: what Android's settings say) and the quieter one
         hapticsRow = new PUi.Setting(a, "📳", "Haptics", v -> {
             boolean off = !PeanutsPrefs.hapticsOff(a);
@@ -291,6 +294,7 @@ public final class LibrarySettings {
         if (companionsRow != null) companionsRow.value(companionsValue(a));
         if (homeViewRow != null) homeViewRow.value(HomeViews.NAMES[HomeViews.of(PeanutsPrefs.homeView(a))]);
         if (themeRow != null) themeRow.value(Themes.name(Themes.current(a)));
+        if (languageRow != null) languageRow.value(dev.peanuts.i18n.Tr.current(a));
         if (hapticsRow != null) hapticsRow.value(PeanutsPrefs.hapticsOff(a) ? "Off. Tap to follow the system's touch feedback setting again."
                 : "System: follows Android's touch feedback setting. Tap to turn the app's own haptics off.");
         if (motionRow != null) motionRow.value(PeanutsPrefs.motionReduced(a) ? "Reduced: fades and progress only. Tap to follow the system's animation setting again."
@@ -756,4 +760,29 @@ public final class LibrarySettings {
     }
 
     static void error(Activity a, String msg) { if (a.isFinishing() || a.isDestroyed()) return; Haptics.play(a.getWindow().getDecorView(), Haptics.Word.REJECT); new Sheet(a).setTitle("Library").setMessage(msg).setPositiveButton("OK", null).show(); }
+
+    /** AMENDOIM: App language's choices (dev.peanuts.i18n.Tr.KEYS); another than the one kept restarts the app in it */
+    static void chooseLanguage(Activity a) {
+        String cur = dev.peanuts.i18n.Tr.choice(a);
+        Sheet.Body wrap = new Sheet.Body(a);
+        android.widget.RadioGroup g = new android.widget.RadioGroup(a);
+        for (int i = 0; i < dev.peanuts.i18n.Tr.KEYS.length; i++) {
+            android.widget.RadioButton rb = new android.widget.RadioButton(a);
+            rb.setId(android.view.View.generateViewId());
+            rb.setText(dev.peanuts.i18n.Tr.NAMES[i]);
+            rb.setMinHeight(PUi.dp(a, 48));
+            rb.setTag(dev.peanuts.i18n.Tr.KEYS[i]);
+            g.addView(rb, new android.widget.RadioGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (dev.peanuts.i18n.Tr.KEYS[i].equals(cur)) rb.setChecked(true);
+        }
+        wrap.group(g);
+        g.setOnCheckedChangeListener((x, id) -> {
+            android.view.View v = g.findViewById(id);
+            if (v == null || v.getTag().equals(cur)) return;
+            Haptics.play(v, Haptics.Word.CLICK);
+            String key = (String) v.getTag();
+            v.postDelayed(() -> dev.peanuts.i18n.Tr.apply(a, key), 200);
+        });
+        PUi.sheet(a, "App language", wrap).setNegativeButton("Cancel", null).show();
+    }
 }

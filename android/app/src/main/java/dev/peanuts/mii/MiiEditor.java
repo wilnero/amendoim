@@ -893,7 +893,7 @@ public final class MiiEditor extends Activity {
         dev.peanuts.users.UserFace.rowIcon(this, nameRow.view, "mii");
         card.addView(nameRow.view);
         PUi.add(col, UiPort.segmented(this, new String[] {"Male", "Female"}, m.get("gender"), k -> change("gender", k, true)), 10);
-        for (String[] s : new String[][] {{"height", "Height"}, {"build", "Build"}}) {
+        for (String[] s : new String[][] {{"height", "Height"}, {"build", "Body build"}}) {
             PUi.add(col, PUi.section(this, s[1]), 10);
             SeekBar bar = new SeekBar(this);
             bar.setMax(127);

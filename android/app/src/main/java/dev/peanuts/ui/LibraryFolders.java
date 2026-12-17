@@ -150,7 +150,7 @@ final class LibraryFolders {
                 if (focus == null || k == lastKind) focus = s.view;
             }
         } else {
-            box.group(PUi.section(a, "Added"));
+            box.group(PUi.section(a, "Added folders"));
             LinearLayout card = box.under(PUi.listCard(a));
             for (Added x : added) {
                 PUi.Setting s = new PUi.Setting(a, "", x.path, null).value(x.kind.label);

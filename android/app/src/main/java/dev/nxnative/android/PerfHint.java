@@ -77,7 +77,7 @@ final class PerfHint {
             ScreenMode.set(a, id, 1);
             boolean live = Native.graphicsModeSet(-1, 0);
             Native.note("perf hint: Handheld chosen" + (live ? ", changed now" : ", from the next start"));
-            Toast.makeText(a, live ? "Handheld: on now, kept for this game" : "Handheld: from the next start, kept for this game", Toast.LENGTH_LONG).show();
+            dev.peanuts.i18n.Tr.makeText(a, live ? "Handheld: on now, kept for this game" : "Handheld: from the next start, kept for this game", Toast.LENGTH_LONG).show();
         }, OFF_GPU);
     }
 

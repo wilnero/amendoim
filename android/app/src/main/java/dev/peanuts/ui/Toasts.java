@@ -51,7 +51,7 @@ public final class Toasts {
     static void show(Context c, CharSequence text, int duration) {
         boolean main = Looper.myLooper() == Looper.getMainLooper();
         Activity a = main ? Themes.resumed() : null;
-        if (a == null || a.isFinishing() || a.isDestroyed() || !ThemeParts.glassNotes(a)) { Toast.makeText(c, text, duration).show(); return; }
+        if (a == null || a.isFinishing() || a.isDestroyed() || !ThemeParts.glassNotes(a)) { dev.peanuts.i18n.Tr.makeText(c, text, duration).show(); return; }
         note(a, text, duration == Toast.LENGTH_LONG ? 3500 : 2000);
     }
 
@@ -67,7 +67,7 @@ public final class Toasts {
         Dialog d = new Dialog(a, style(a, "PeanutsNoteWindow"));
         d.setOwnerActivity(a);
         Window w = d.getWindow();
-        if (w == null) { Toast.makeText(a, text, ms > 2000 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show(); return; }
+        if (w == null) { dev.peanuts.i18n.Tr.makeText(a, text, ms > 2000 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show(); return; }
         w.requestFeature(Window.FEATURE_NO_TITLE);
         TextView t = PUi.text(a, text, 15, R.color.bn_text, 600);
         t.setMaxLines(3);
@@ -91,7 +91,7 @@ public final class Toasts {
         lp.setTitle("Peanuts note");
         w.setAttributes(lp);
         d.setCancelable(false);
-        try { d.show(); } catch (RuntimeException e) { Toast.makeText(a, text, ms > 2000 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show(); return; }
+        try { d.show(); } catch (RuntimeException e) { dev.peanuts.i18n.Tr.makeText(a, text, ms > 2000 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show(); return; }
         showing = d;
         words = t;
         t.announceForAccessibility(text);
