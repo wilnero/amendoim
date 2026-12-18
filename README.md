@@ -16,6 +16,54 @@
 
 > [!NOTE]
 > **Amendoim** is an independent fork of [Peanuts Native](https://github.com/igawa6/peanuts-native) by igawa6, davdxpx and the Peanuts Native contributors, tuned for the **Adreno 650 (Snapdragon 865, 865+ and 870) on Android 12** (built and measured on a Moto G100), and in **Brazilian Portuguese** as well as English. On any other phone it runs as Peanuts Native does. It is not affiliated with Peanuts Native or Nintendo. Releases are on [this repository's releases page](https://github.com/wilnero/amendoim/releases); bugs found in Amendoim belong here, not upstream.
+>
+> **Em português:** veja [a seção abaixo](#em-português).
+
+## Em português
+
+O **Amendoim** é uma versão independente do [Peanuts Native](https://github.com/igawa6/peanuts-native), ajustada para celulares com **Adreno 650** (Snapdragon 865, 865+ e 870) no **Android 12**, e com o aplicativo todo em português. Ele roda jogos de Switch 1 no próprio celular, e não é um emulador: o código do jogo é reescrito para rodar direto no processador, e os gráficos e os shaders são traduzidos para Vulkan. Tudo acontece no aparelho. Foi feito e medido num Moto G100.
+
+### O que muda no Adreno 650
+
+- **Os ajustes ligam sozinhos.** O app reconhece o chip e usa os perfis de cada jogo (driver, modo do console, limite de fps, núcleos rápidos e boost da CPU), o driver Turnip próprio, instalado na primeira abertura, e o aviso de desempenho. O que você escolher na página do jogo sempre vale por cima do perfil. Em qualquer outro celular, o app funciona como o Peanuts Native original.
+- **O app em português.** Ele segue o idioma do celular, ou o que você escolher em Configurações › App › Visual › Idioma do app (trocar reinicia o app). Os jogos continuam no idioma deles.
+- **Menos trabalho para a CPU e para a GPU**, medido jogo a jogo: os detalhes estão em [About Amendoim](#about-amendoim), em inglês.
+
+### Do que você precisa
+
+- Um celular com Adreno 650 e Android 12. Em outros celulares, Android 13 ou mais novo, GPU Snapdragon com Vulkan 1.3 e, de preferência, 12 GB de RAM.
+- As suas próprias `prod.keys`, o firmware e o jogo (NSP, XCI, NSZ, XCZ ou uma pasta), com a atualização, tirados do seu console. O app não traz nada da Nintendo, não baixa nada disso e não indica onde conseguir. Ninguém deste projeto vai pedir dinheiro, chaves ou jogos.
+- Espaço livre: o tamanho do jogo e mais alguns GB.
+
+### Como começar
+
+1. Baixe o APK na [página de releases](https://github.com/wilnero/amendoim/releases), instale e permita o **Acesso a todos os arquivos**.
+2. Na primeira tela, adicione as **Chaves** (`prod.keys`), escolha a **Pasta do jogo** e adicione o **Firmware**.
+3. Abra um jogo na **Biblioteca** e toque em **Compilar**. O app importa o jogo, reescreve o código e traduz os shaders. Leva de alguns minutos a mais de meia hora, conforme o jogo.
+4. Toque no jogo para jogar. Na primeira abertura, o app ainda prepara os shaders (alguns minutos); nas seguintes, o jogo abre em segundos.
+
+Segure a capa de um jogo para abrir a página dele: imagem, velocidade, mods, saves e armazenamento. Uma versão nova do APK instala por cima da anterior e mantém os saves.
+
+### Medido no Moto G100
+
+| Jogo | Resultado |
+|---|---|
+| Zelda: Breath of the Wild 1.9.0 (Portátil) | **30 fps** (o limite dele) com o celular frio |
+| Zelda: Tears of the Kingdom 1.4.3 (Portátil) | **30 fps** na maior parte, ~20 fps olhando as nuvens das ilhas do céu |
+| Super Mario Odyssey 1.4.1 (Portátil) | **59,8 fps** |
+| Super Mario 3D World + Bowser's Fury, Metroid Dread, Metroid Prime Remastered, Hollow Knight, Silksong, Hades II | **60 fps** |
+| Animal Crossing: New Horizons 3.0.3 (variante de 60 fps) | 49–50 fps na ilha com o celular frio, 33–43 quente |
+| DRAGON BALL Sparking! ZERO 2.0.76 (Portátil) | 49–57 fps |
+
+### Limites conhecidos
+
+- **Calor:** depois de uns 5 minutos de jogo, o Moto G100 baixa os clocks da CPU sem avisar os apps, e as cenas mais pesadas caem para 22–28 fps. É a tabela térmica do celular, não o app.
+- Alguns perfis usam o driver **Mainline Turnip v32**, que não vem junto: instale em Driver da GPU › Instalar… › Baixar…. Sem ele, o jogo usa o driver que vem no app.
+- Um texto que ainda não foi traduzido aparece em inglês. As notificações do Android e os logs ficam em inglês.
+
+### Problemas e licença
+
+Problemas encontrados no Amendoim devem ser relatados [aqui](https://github.com/wilnero/amendoim/issues), não no Peanuts Native. O Amendoim não tem ligação com o Peanuts Native nem com a Nintendo. A licença é **GPL-3.0-or-later**, como a do Peanuts Native, e o app é gratuito: nunca é vendido.
 
 ## About Amendoim
 
